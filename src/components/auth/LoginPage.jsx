@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import gsap from 'gsap';
+import authService from '../../services/AuthService';
 
 const LoginPage = ({ onLogin }) => {
   const [isLogin, setIsLogin] = useState(true);
@@ -9,6 +10,8 @@ const LoginPage = ({ onLogin }) => {
     password: '',
     username: '',
   });
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
 
   // 生成隨機訪客名稱
   const generateGuestName = () => {
@@ -16,10 +19,22 @@ const LoginPage = ({ onLogin }) => {
     return `訪客_${randomId.toString().padStart(4, '0')}`;
   };
 
-  // 訪客登入
-  const handleGuestLogin = () => {
-    const guestName = generateGuestName();
-    onLogin(guestName);
+  // 訪客登入 - 使用 Firebase Anonymous Auth
+  const handleGuestLogin = async () => {
+    setLoading(true);
+    setError('');
+
+    try {
+      const guestName = generateGuestName();
+      const user = await authService.signInAnonymous(guestName);
+      console.log('✅ Guest login successful:', user);
+      onLogin(user.displayName);
+    } catch (err) {
+      console.error('❌ Guest login failed:', err);
+      setError('訪客登入失敗，請稍後再試');
+    } finally {
+      setLoading(false);
+    }
   };
 
   useEffect(() => {
@@ -96,28 +111,53 @@ const LoginPage = ({ onLogin }) => {
             </p>
           </div>
 
+          {/* 錯誤訊息 */}
+          {error && (
+            <motion.div
+              initial={{ opacity: 0, y: -10 }}
+              animate={{ opacity: 1, y: 0 }}
+              className="mb-4 p-3 bg-red-100 border border-red-400 text-red-700 rounded-lg text-sm"
+            >
+              {error}
+            </motion.div>
+          )}
+
           {/* 訪客快速登入 - 最顯眼的按鈕 */}
           <motion.button
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.4, duration: 0.5 }}
-            whileHover={{ scale: 1.05, boxShadow: "0 20px 40px rgba(225, 77, 127, 0.4)" }}
-            whileTap={{ scale: 0.95 }}
+            whileHover={{ scale: loading ? 1 : 1.05, boxShadow: loading ? "0 10px 25px rgba(225, 77, 127, 0.2)" : "0 20px 40px rgba(225, 77, 127, 0.4)" }}
+            whileTap={{ scale: loading ? 1 : 0.95 }}
             onClick={handleGuestLogin}
+            disabled={loading}
             data-testid="guest-login-button"
-            className="w-full py-4 px-6 mb-6 bg-gradient-to-r from-pink-500 via-primary-500 to-royal-purple
+            className={`w-full py-4 px-6 mb-6 bg-gradient-to-r from-pink-500 via-primary-500 to-royal-purple
                      text-white font-display text-xl rounded-xl shadow-2xl
                      hover:shadow-3xl transform transition-all duration-300
                      border-2 border-white/30 backdrop-blur-sm
-                     flex items-center justify-center gap-3"
+                     flex items-center justify-center gap-3
+                     ${loading ? 'opacity-75 cursor-not-allowed' : ''}`}
           >
-            <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" />
-            </svg>
-            <span>快速開始（訪客）</span>
-            <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" />
-            </svg>
+            {loading ? (
+              <>
+                <svg className="animate-spin h-6 w-6" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                  <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+                  <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                </svg>
+                <span>登入中...</span>
+              </>
+            ) : (
+              <>
+                <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" />
+                </svg>
+                <span>快速開始（訪客）</span>
+                <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" />
+                </svg>
+              </>
+            )}
           </motion.button>
 
           {/* 登入卡片 */}

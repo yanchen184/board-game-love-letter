@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import LoginPage from './components/auth/LoginPage';
-import GameLobby from './components/lobby/GameLobby';
+import GameLobby from './components/lobby/GameLobbyFirebase';
 import GameBoard from './components/game/GameBoard';
 
 /**
