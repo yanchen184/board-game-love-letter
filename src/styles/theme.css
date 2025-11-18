@@ -1,0 +1,105 @@
+/* Love Letter Theme Configuration */
+:root {
+  /* Primary Colors - 櫻花粉與深紫的宮廷色調 */
+  --color-primary-50: #fdf4f7;
+  --color-primary-100: #fce8ef;
+  --color-primary-200: #f9d0de;
+  --color-primary-300: #f4a8c4;
+  --color-primary-400: #ec759f;
+  --color-primary-500: #e14d7f;  /* 主色調 - 櫻花粉 */
+  --color-primary-600: #d22e63;
+  --color-primary-700: #b01e4a;
+  --color-primary-800: #921b3f;
+  --color-primary-900: #7b1a38;
+
+  /* Secondary Colors - 深紫與金色的皇室色彩 */
+  --color-royal-purple: #6B46C1;
+  --color-royal-gold: #D4A574;
+  --color-royal-cream: #FFF8F0;
+  --color-royal-dark: #2D1B69;
+
+  /* Accent Colors - 卡牌角色主題色 */
+  --color-guard: #3B82F6;      /* 衛兵 - 藍色 */
+  --color-priest: #10B981;     /* 牧師 - 綠色 */
+  --color-baron: #8B5CF6;      /* 男爵 - 紫色 */
+  --color-handmaid: #F59E0B;   /* 侍女 - 橙色 */
+  --color-prince: #EC4899;     /* 王子 - 粉色 */
+  --color-king: #EF4444;        /* 國王 - 紅色 */
+  --color-countess: #06B6D4;   /* 伯爵夫人 - 青色 */
+  --color-princess: #F472B6;   /* 公主 - 玫瑰色 */
+
+  /* Neutral Colors */
+  --color-parchment: #FAF7F2;  /* 羊皮紙背景 */
+  --color-ink: #1A0F1F;        /* 墨水色文字 */
+  --color-wax-seal: #B91C1C;   /* 封蠟印章 */
+
+  /* Shadows & Effects */
+  --shadow-card: 0 4px 6px -1px rgba(107, 70, 193, 0.1),
+                 0 2px 4px -1px rgba(107, 70, 193, 0.06);
+  --shadow-card-hover: 0 20px 25px -5px rgba(107, 70, 193, 0.15),
+                       0 10px 10px -5px rgba(107, 70, 193, 0.04);
+  --shadow-glow: 0 0 30px rgba(225, 77, 127, 0.3);
+
+  /* Typography */
+  --font-display: 'Cinzel', 'Noto Serif TC', serif;  /* 優雅的襯線字體 */
+  --font-body: 'Crimson Text', 'Noto Sans TC', sans-serif;
+  --font-japanese: 'Shippori Mincho', 'Noto Serif JP', serif;
+
+  /* Spacing Scale */
+  --spacing-xs: 0.25rem;
+  --spacing-sm: 0.5rem;
+  --spacing-md: 1rem;
+  --spacing-lg: 1.5rem;
+  --spacing-xl: 2rem;
+  --spacing-2xl: 3rem;
+  --spacing-3xl: 4rem;
+
+  /* Border Radius */
+  --radius-sm: 0.25rem;
+  --radius-md: 0.5rem;
+  --radius-lg: 1rem;
+  --radius-xl: 1.5rem;
+  --radius-card: 0.75rem;
+
+  /* Animation Timing */
+  --duration-fast: 150ms;
+  --duration-base: 300ms;
+  --duration-slow: 500ms;
+  --duration-slower: 800ms;
+  --easing-smooth: cubic-bezier(0.4, 0, 0.2, 1);
+  --easing-bounce: cubic-bezier(0.68, -0.55, 0.265, 1.55);
+
+  /* Z-index Scale */
+  --z-base: 0;
+  --z-dropdown: 1000;
+  --z-sticky: 1020;
+  --z-overlay: 1030;
+  --z-modal: 1040;
+  --z-popover: 1050;
+  --z-tooltip: 1060;
+}
+
+/* Dark Mode Overrides */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-parchment: #1A0F1F;
+    --color-ink: #FAF7F2;
+    --color-royal-cream: #2D1B69;
+    --shadow-card: 0 4px 6px -1px rgba(0, 0, 0, 0.3);
+    --shadow-glow: 0 0 30px rgba(225, 77, 127, 0.5);
+  }
+}
+
+/* Texture Overlays */
+.texture-paper {
+  background-image:
+    linear-gradient(135deg, transparent 0%, rgba(255, 248, 240, 0.5) 50%, transparent 100%),
+    url("data:image/svg+xml,%3Csvg width='100' height='100' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='paper'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.04' numOctaves='5' /%3E%3CfeColorMatrix values='0 0 0 0 0.95 0 0 0 0 0.93 0 0 0 0 0.89 0 0 0 1 0'/%3E%3C/filter%3E%3Crect width='100' height='100' filter='url(%23paper)' opacity='0.3'/%3E%3C/svg%3E");
+}
+
+.texture-silk {
+  background:
+    radial-gradient(ellipse at top, var(--color-primary-100), transparent),
+    radial-gradient(ellipse at bottom, var(--color-royal-purple), transparent);
+  backdrop-filter: blur(40px);
+}
