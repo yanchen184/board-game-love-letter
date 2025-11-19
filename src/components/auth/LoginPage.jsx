@@ -19,16 +19,35 @@ const LoginPage = ({ onLogin }) => {
     return `訪客_${randomId.toString().padStart(4, '0')}`;
   };
 
-  // 訪客登入 - 使用 Firebase Anonymous Auth
+  // 訪客登入 - 使用 Firebase Anonymous Auth (帶降級方案)
   const handleGuestLogin = async () => {
     setLoading(true);
     setError('');
 
     try {
       const guestName = generateGuestName();
-      const user = await authService.signInAnonymous(guestName);
-      console.log('✅ Guest login successful:', user);
-      onLogin(user.displayName);
+
+      // 嘗試使用 Firebase 認證
+      try {
+        const user = await authService.signInAnonymous(guestName);
+        console.log('✅ Firebase Guest login successful:', user);
+        onLogin(user.displayName);
+      } catch (firebaseErr) {
+        // Firebase 認證失敗，使用本地模式降級
+        console.warn('⚠️ Firebase authentication failed, using local mode:', firebaseErr.code);
+
+        if (firebaseErr.code === 'auth/configuration-not-found' ||
+            firebaseErr.code === 'auth/operation-not-allowed') {
+          console.log('🔄 Falling back to local mode (Firebase not configured)');
+          console.log('💡 提示：請按照 FIREBASE_SETUP.md 完成 Firebase 設定以啟用即時連線功能');
+
+          // 直接使用本地模式登入
+          onLogin(guestName);
+        } else {
+          // 其他錯誤，顯示給用戶
+          throw firebaseErr;
+        }
+      }
     } catch (err) {
       console.error('❌ Guest login failed:', err);
       setError('訪客登入失敗，請稍後再試');

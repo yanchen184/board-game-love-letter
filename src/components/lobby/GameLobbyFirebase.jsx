@@ -13,18 +13,35 @@ const GameLobby = ({ playerName, onJoinGame, onLogout }) => {
   const [filterStatus, setFilterStatus] = useState('all');
   const [loading, setLoading] = useState(true);
   const [currentUser, setCurrentUser] = useState(null);
+  const [firebaseError, setFirebaseError] = useState(null);
 
   useEffect(() => {
     // 獲取當前用戶
     const user = authService.getCurrentUser();
     setCurrentUser(user);
 
-    // 監聽房間列表變化
-    const unsubscribe = firebaseService.onRoomsChange((updatedRooms) => {
-      console.log('📡 Rooms updated:', updatedRooms);
-      setRooms(updatedRooms);
+    // 如果沒有用戶（Firebase 未設定），顯示提示
+    if (!user) {
+      console.warn('⚠️ Firebase not configured, running in demo mode');
+      setFirebaseError('Firebase 未設定，目前為展示模式。請按照 FIREBASE_SETUP.md 完成設定以啟用即時連線功能。');
       setLoading(false);
-    });
+      return;
+    }
+
+    // 監聽房間列表變化
+    let unsubscribe;
+    try {
+      unsubscribe = firebaseService.onRoomsChange((updatedRooms) => {
+        console.log('📡 Rooms updated:', updatedRooms);
+        setRooms(updatedRooms);
+        setLoading(false);
+        setFirebaseError(null);
+      });
+    } catch (error) {
+      console.error('❌ Failed to listen to rooms:', error);
+      setFirebaseError('無法連接到 Firebase。請檢查網路連線或 Firebase 設定。');
+      setLoading(false);
+    }
 
     // 大廳進入動畫
     const tl = gsap.timeline();
@@ -184,6 +201,39 @@ const GameLobby = ({ playerName, onJoinGame, onLogout }) => {
           </div>
         </div>
       </header>
+
+      {/* Firebase 錯誤提示橫幅 */}
+      {firebaseError && (
+        <div className="container mx-auto px-6 pt-6">
+          <div className="bg-yellow-50 border-l-4 border-yellow-400 p-4 rounded-lg shadow-md">
+            <div className="flex items-start">
+              <div className="flex-shrink-0">
+                <svg className="h-6 w-6 text-yellow-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                </svg>
+              </div>
+              <div className="ml-3 flex-1">
+                <p className="text-sm font-medium text-yellow-800">
+                  ⚠️ 展示模式
+                </p>
+                <p className="mt-1 text-sm text-yellow-700">
+                  {firebaseError}
+                </p>
+                <div className="mt-2">
+                  <a
+                    href="https://github.com/yanchen184/board-game-love-letter/blob/main/FIREBASE_SETUP.md"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-sm font-medium text-yellow-800 hover:text-yellow-900 underline"
+                  >
+                    📖 查看設定教學 →
+                  </a>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* 主要內容區 */}
       <div className="container mx-auto px-6 py-8">
