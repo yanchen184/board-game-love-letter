@@ -15,21 +15,22 @@
 
 在啟動專案之前，你**必須**先完成 Firebase Console 的設定，否則會遇到 `auth/configuration-not-found` 錯誤。
 
-### 🔥 Firebase 設定步驟（5 分鐘）
+### 🚀 **快速設定（3分鐘）** 👈 推薦
 
-1. **前往 Firebase Console**: https://console.firebase.google.com/
-2. **選擇專案**: `love-letter-84713`
-3. **啟用 Authentication**:
-   - 左側選單 → Authentication → Get Started
-   - Sign-in method 分頁 → 啟用 **Anonymous** → Save
-4. **設定 Realtime Database**:
-   - 左側選單 → Realtime Database → Get Started
-   - 選擇區域: **asia-southeast1** (新加坡)
-   - 安全規則: 使用專案中的 `database.rules.json` 檔案
-5. **發布規則**:
-   - Rules 分頁 → 貼上規則 → Publish
+📖 查看 [QUICK_SETUP.md](./QUICK_SETUP.md) - **最快速的設定方式！**
 
-📖 **詳細圖文教學**: 請查看 [FIREBASE_SETUP.md](./FIREBASE_SETUP.md)
+**兩步完成：**
+1. 安裝 Firebase CLI 並登入
+2. 到 Firebase Console 啟用 Anonymous Authentication（點一下開關）
+
+### 📚 詳細設定
+
+📖 查看 [FIREBASE_SETUP.md](./FIREBASE_SETUP.md) - 完整的圖文教學
+
+**手動設定步驟：**
+1. 啟用 Authentication > Anonymous
+2. 建立 Realtime Database
+3. 設定 Database 規則
 
 ✅ **設定完成檢查清單**:
 - [ ] Authentication > Anonymous 已啟用
