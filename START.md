@@ -2,13 +2,41 @@
 
 ## 專案資訊
 - **專案名稱**: Love Letter Card Game
-- **技術棧**: React + Vite + Tailwind CSS + GSAP
+- **技術棧**: React + Vite + Tailwind CSS + GSAP + Firebase
 - **開發伺服器**: Vite
-- **當前版本**: 1.0.0
+- **當前版本**: 2.0.0 (Firebase 即時連線版)
 
 ## 環境要求
 - Node.js 16.0 或更高版本
 - npm 或 yarn 套件管理器
+- Firebase 專案（已配置）
+
+## ⚠️ 重要：Firebase 設定 (必須完成！)
+
+在啟動專案之前，你**必須**先完成 Firebase Console 的設定，否則會遇到 `auth/configuration-not-found` 錯誤。
+
+### 🔥 Firebase 設定步驟（5 分鐘）
+
+1. **前往 Firebase Console**: https://console.firebase.google.com/
+2. **選擇專案**: `love-letter-84713`
+3. **啟用 Authentication**:
+   - 左側選單 → Authentication → Get Started
+   - Sign-in method 分頁 → 啟用 **Anonymous** → Save
+4. **設定 Realtime Database**:
+   - 左側選單 → Realtime Database → Get Started
+   - 選擇區域: **asia-southeast1** (新加坡)
+   - 安全規則: 使用專案中的 `database.rules.json` 檔案
+5. **發布規則**:
+   - Rules 分頁 → 貼上規則 → Publish
+
+📖 **詳細圖文教學**: 請查看 [FIREBASE_SETUP.md](./FIREBASE_SETUP.md)
+
+✅ **設定完成檢查清單**:
+- [ ] Authentication > Anonymous 已啟用
+- [ ] Realtime Database 已創建
+- [ ] Database 規則已設定並發布
+
+---
 
 ## 快速啟動
 
@@ -83,6 +111,13 @@ board-game-love-letter/
 │   │   ├── auth/         # 認證相關元件
 │   │   ├── game/         # 遊戲元件
 │   │   └── lobby/        # 大廳元件
+│   │       ├── GameLobby.jsx         # 原始版本（本地）
+│   │       └── GameLobbyFirebase.jsx # Firebase 即時連線版
+│   ├── config/           # 配置檔案
+│   │   └── firebase.js   # Firebase 配置與初始化
+│   ├── services/         # 服務層
+│   │   ├── AuthService.js     # Firebase 認證服務
+│   │   └── FirebaseService.js # Firebase 資料庫服務
 │   ├── game/             # 遊戲邏輯
 │   │   ├── Card.js       # 卡牌類別
 │   │   ├── Deck.js       # 牌堆類別
@@ -98,10 +133,14 @@ board-game-love-letter/
 │   ├── __tests__/        # 測試檔案
 │   ├── App.jsx           # 主應用元件
 │   └── main.jsx          # 入口檔案
+├── e2e/                  # E2E 測試
 ├── index.html            # HTML 入口
 ├── package.json          # 專案配置
+├── database.rules.json   # Firebase 資料庫安全規則
+├── FIREBASE_SETUP.md     # Firebase 設定詳細教學
 ├── vite.config.js        # Vite 配置
 ├── vitest.config.js      # Vitest 配置
+├── playwright.config.js  # Playwright 配置
 ├── tailwind.config.js    # Tailwind 配置
 └── postcss.config.js     # PostCSS 配置
 ```
@@ -127,6 +166,31 @@ Vite 提供快速的熱模組替換（HMR），當您修改檔案時，瀏覽器
 
 ## 常見問題
 
+### 🔥 Firebase 相關問題
+
+#### Q: 出現 `auth/configuration-not-found` 錯誤
+**解決方案**:
+1. 確認 Firebase Console 中的 Anonymous Authentication 已啟用
+2. 等待 1-2 分鐘讓配置生效
+3. 清除瀏覽器快取並重新整理
+4. 查看 [FIREBASE_SETUP.md](./FIREBASE_SETUP.md) 詳細步驟
+
+#### Q: 出現 `permission-denied` 錯誤
+**解決方案**:
+1. 檢查 Realtime Database 規則是否正確設定
+2. 確認規則已經發布 (Publish)
+3. 確認使用者已成功登入
+4. 使用專案提供的 `database.rules.json` 規則
+
+#### Q: 無法創建或加入房間
+**解決方案**:
+1. 打開瀏覽器 Console 檢查錯誤訊息
+2. 確認 Firebase Realtime Database 已啟用
+3. 檢查網路連線
+4. 驗證 Firebase 專案 ID 是否正確
+
+### 💻 開發相關問題
+
 ### 端口已被佔用
 如果預設端口被佔用，Vite 會自動尋找下一個可用端口。您也可以手動指定端口：
 ```bash
@@ -147,13 +211,25 @@ npm list tailwindcss
 ```
 
 ## 參考文檔
+
+### 框架與工具
 - [Vite 官方文檔](https://vitejs.dev/)
 - [React 官方文檔](https://react.dev/)
 - [Tailwind CSS 文檔](https://tailwindcss.com/)
 - [GSAP 文檔](https://greensock.com/docs/)
 - [Vitest 文檔](https://vitest.dev/)
+- [Playwright 文檔](https://playwright.dev/)
+
+### Firebase
+- [Firebase 官方文檔](https://firebase.google.com/docs)
+- [Firebase Authentication](https://firebase.google.com/docs/auth)
+- [Firebase Realtime Database](https://firebase.google.com/docs/database)
+- [Firebase Console](https://console.firebase.google.com/)
 
 ## 專案文檔
+- `START.md` - 本檔案，啟動指南
+- `FIREBASE_SETUP.md` - **Firebase 設定詳細教學（重要！）**
+- `database.rules.json` - Firebase 資料庫安全規則
 - `PLANNING.md` - 專案架構和設計決策
 - `INITIAL.md` - 功能需求和技術規格
 - `TASK.md` - 任務追蹤清單
