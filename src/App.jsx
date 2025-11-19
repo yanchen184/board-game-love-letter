@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import LoginPage from './components/auth/LoginPage';
 import GameLobby from './components/lobby/GameLobbyFirebase';
-import GameBoard from './components/game/GameBoard';
+import GameBoard from './components/game/GameBoardFirebase';
 
 /**
  * Main App component - handles routing between game screens
