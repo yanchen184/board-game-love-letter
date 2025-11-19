@@ -12,8 +12,8 @@ const firebaseConfig = {
   projectId: "love-letter-84713",
   storageBucket: "love-letter-84713.firebasestorage.app",
   messagingSenderId: "708788804104",
-  appId: "1:708788804104:web:7ed15cb750512d7c938fbd",
-  measurementId: "G-2MEP319Z65"
+  appId: "1:708788804104:web:7060654da7cd3eee938fbd",
+  measurementId: "G-PECMJRR9K0"
 };
 
 // Initialize Firebase
