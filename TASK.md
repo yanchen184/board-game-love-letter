@@ -283,6 +283,22 @@
 
 ---
 
+## 🔎 OpenSpec 現況盤點
+
+- [x] **建立 OpenSpec 現況規格、情境與測試** (Added 2026-12-05, Completed 2026-12-05)
+  - ✓ 結果見 `openspec/baseline-report.md`
+
+### Discovered During Work
+
+- [ ] 大廳不能建立或加入房間（UI-2、UI-3、ROOM-4、ROOM-5）
+- [ ] 開始遊戲後牌桌空白（UI-4）
+- [ ] 第一次出牌就失敗，牌堆抽完也不會結束一輪（PLAY-8、PLAY-9）
+- [ ] 任何登入者都能看到手牌、修改或刪除房間（SEC-2、SEC-3）
+- [ ] 線上對戰改用 `src/game/` 的規則，並修正其餘標「缺口」的需求
+- [ ] 修正 `npm run lint` 的參數，以及 `npm test` 誤收的測試檔
+
+---
+
 ## 📝 Notes
 
 ### Decision Log

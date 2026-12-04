@@ -130,6 +130,8 @@ npm run lint:fix        # Fix auto-fixable issues
 npm run deploy          # Deploy to Firebase Hosting
 ```
 
+Current behaviour, known gaps and how to run the emulator tests: [`openspec/baseline-report.md`](openspec/baseline-report.md).
+
 ## 🎲 Game Rules
 
 ### Card Types (16 cards total)

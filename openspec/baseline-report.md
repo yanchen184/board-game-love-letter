@@ -1,0 +1,87 @@
+# 情書 OpenSpec 基線報告
+
+程式基準 `5d81d35`（v2.1.0），驗證日期 2026-12-05。規格在 `openspec/specs/`，共五份；每份末尾有需求對測試的對照表。
+
+**現況：線上對戰目前不能玩，也找不到公開網址。** 大廳不能建立或加入房間（UI-2、UI-3）；直接打開牌桌，開始遊戲後畫面變空白（UI-4）；跳過畫面直接呼叫服務，第一次出牌也會失敗（PLAY-8）。
+
+## 來源與部署版本
+
+| 對象 | 結果 |
+|---|---|
+| 原始碼 | `yanchen184/board-game-love-letter`（私有），`main` 為 `5d81d35` |
+| 最後一次建置 | `gh-pages` 的 `5292cfc`，2025-11-19；首頁、CSS、JS 與本機建置 `5d81d35` 的結果相同 |
+| `https://yanchen184.github.io/board-game-love-letter/` | 404，GitHub Pages 未啟用 |
+| `love-letter-84713.web.app`、`love-letter-84713.firebaseapp.com` | 404 |
+| 其他線上網址 | **未確認**；查過的 `yanchen.app` 子網域與 `pages.dev` 都沒找到本遊戲 |
+| 正式 Realtime Database 的規則與資料 | **未確認**；沒有連線 |
+| `yanchen184/love-letter-server`（私有） | 另一套 Node 版本，本專案沒有引用；它的兩個 Railway 網址都是 404。只讀過部分程式，沒有測試 |
+
+## 原版規則來源
+
+`INITIAL.md` 引用的規則書網址已是 404。以下以 [AEG 2012 版規則書](https://web.archive.org/web/2013id_/http://www.alderac.com/tempest/files/2012/09/Love_Letter_Rules_Final.pdf)為準，因為它的 16 張牌與 7/5/4 分門檻和本專案相同。專案原本要依哪一版，**未確認**。
+
+`src/game/` 有一套規則引擎，線上對戰用的是 `GameRoomService` 裡的另一套：
+
+| 項目 | 原版 | 規則引擎 | 線上對戰 |
+|---|---|---|---|
+| 兩人局移除的牌 | 1 張蓋牌加 3 張明牌 | 3 張（ENG-9） | 1 張（PLAY-16） |
+| 侍女保護 | 到自己的下一回合開始 | 下一位玩家回合開始就消失（ENG-4） | 同左（PLAY-11） |
+| 伯爵夫人與國王或王子同時在手 | 必須打出伯爵夫人 | 與原版相同（ENG-2） | 可以打出國王（PLAY-12） |
+| 衛兵猜衛兵 | 不允許 | 不允許（ENG-3） | 允許（PLAY-13） |
+| 牌堆抽完 | 回合結束時比牌 | 既有單元測試通過 | 不會結束（PLAY-9） |
+| 新一輪先手 | 上一輪勝者 | 固定第一位玩家（ENG-7） | 不依勝者（PLAY-17） |
+| 對手全受保護 | 照常棄牌，沒有效果 | 棄牌後拋錯（ENG-6） | 未測 |
+
+## 驗證結果
+
+| 項目 | 結果 |
+|---|---|
+| OpenSpec 2.3.0 嚴格驗證 | ✅ 5 份通過 |
+| 規則引擎與多人服務測試（本機 emulator） | ✅ 42/42 |
+| 畫面流程測試（本機 emulator） | ✅ 5/5 |
+| 既有遊戲單元測試 | ✅ 281/281 |
+| `npm test` | ❌ 307 個測試通過，但 4 個檔案無法載入 |
+| 既有 E2E（改接本機 emulator） | ❌ 54 個中 12 個失敗 |
+| `npm run lint` | ❌ 指令參數拼錯，無法執行；改正參數後有 2 個未使用 import 的警告 |
+| `npm run build` | ✅ 通過；JS 771 kB（gzip 209.66 kB） |
+
+標「缺口」的測試斷言目前的錯誤行為，所以通過代表缺口仍在。
+
+- `npm test` 無法載入的檔案：2 個 Playwright 測試被 Vitest 誤收，2 個 `use-cases/mcp-server` 測試缺少套件。
+- 既有 E2E 的 12 個失敗都是截圖比對：repo 沒有基準圖，畫面也持續變動，截不到穩定畫面。
+- 既有 E2E 共 108 個，這次用 Chrome 跑了桌面與 Pixel 5 兩組；Mobile Safari 與 Tablet 兩組沒有執行。直接執行 `npx playwright test` 會連到正式 Firebase。
+
+重跑指令（在 repo 根目錄，會自動啟動並關閉本機資料庫）：
+
+```bash
+firebase emulators:exec --config tests/current-state/firebase.json --only auth,database --project demo-love-letter "npx vitest run --silent --config tests/current-state/vitest.config.js"
+firebase emulators:exec --config tests/current-state/firebase.json --only auth,database --project demo-love-letter "npx playwright test --config tests/current-state/playwright.config.js"
+npx -y @fission-ai/openspec@2.3.0 validate --specs --strict --no-interactive
+```
+
+本次未附資料庫截圖，原因：測試只寫入本機 emulator，結束時資料沒有保留。
+
+## 跨遊戲教訓
+
+| 可重用原則 | 本專案證據 | 其他專案 |
+|---|---|---|
+| 同一條規則只留一份程式，測試要測玩家實際用到的那份 | 引擎 281 個測試通過，線上對戰用另一套而且不能玩 | 永恆山谷 |
+| Realtime Database 不保存空陣列，讀回後要補預設值 | PLAY-8、PLAY-9、PLAY-10 | 永恆山谷 |
+| 按鈕可見不代表有作用，要實際點並查資料 | UI-2、UI-3 | 永恆山谷、詐賭巫師 |
+| 建置成功不等於有可用的網站，要開網址確認 | `gh-pages` 有檔案，網址卻是 404 | 永恆山谷、詐賭巫師 |
+| 測試要先確認連到哪個資料庫 | 既有 E2E 預設連正式 Firebase | 永恆山谷、海鹽與紙 |
+| 先檢查再寫入，失敗時才不會留下改到一半的資料 | ENG-5、ENG-6 | 永恆山谷 |
+| 要測到一輪與整場的最後一步 | PLAY-9、PLAY-18 | 永恆山谷 |
+| 測試名稱帶條件編號，才能機械核對需求與測試 | 43 個編號都對到測試 | 永恆山谷、海鹽與紙 |
+| 隱藏資訊要靠資料庫權限保護，只在畫面上蓋牌不夠 | SEC-2 | 只有本專案 |
+
+## 未驗
+
+- 以下只讀過程式，沒有測試：牌桌不會送出衛兵的猜測，也沒有牧師看牌、遊戲結束畫面與王子指定自己；觀戰按鈕沒有作用；線上對戰的王子會無視侍女保護。
+- 同時操作、斷線重連、3 至 4 人的畫面流程、牌桌的手機尺寸。
+- 從開局連續打完一場：PLAY-8 使它無法進行。
+
+## 待決
+
+- 規則要依 2012 版，還是新版的 21 張牌。專案 `CLAUDE.md` 寫兩人局移除 3 張，與兩版規則書的 4 張都不同。
+- 是否重新啟用 GitHub Pages。推送到 `main` 會觸發部署 workflow。
