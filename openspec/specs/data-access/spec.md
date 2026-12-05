@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Realtime Database 的讀寫權限，依 repo 的 `database.rules.json`。程式基準為 `5d81d35`。本檔描述目前行為；名稱以「缺口」開頭的需求是已知錯誤，不是目標，修正時應改寫。
+Realtime Database 的讀寫權限，依 repo 的 `database.rules.json`。本檔描述目前行為；名稱以「缺口」開頭的需求是已知錯誤，不是目標，修正時應改寫。
 
 ## Requirements
 

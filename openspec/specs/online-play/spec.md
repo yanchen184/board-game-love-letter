@@ -2,7 +2,7 @@
 
 ## Purpose
 
-線上對戰的抽牌、出牌、牌效果與計分（`GameRoomService`）。程式基準為 `5d81d35`。本檔描述目前行為；名稱以「缺口」開頭的需求是已知錯誤，不是目標，修正時應改寫。
+線上對戰的抽牌、出牌、牌效果與計分（`GameRoomService`）。本檔描述目前行為；名稱以「缺口」開頭的需求是已知錯誤，不是目標，修正時應改寫。
 
 ## Requirements
 
@@ -69,104 +69,104 @@
 - **WHEN** 已有 6 分的玩家贏得一輪
 - **THEN** 房間變成已結束，勝者為該玩家
 
-### Requirement: 缺口：第一次出牌就失敗
+### Requirement: 出牌寫回
 
-正常開局後，第一次出牌目前 SHALL 因讀不到空棄牌堆而失敗。
+正常開局後，系統 SHALL 把出牌結果寫回並換下一位。
 
 #### Scenario: 開局後出牌（PLAY-8）
 
 - **WHEN** 兩人開局，第一位玩家抽牌後出牌
-- **THEN** 操作拋錯，牌局停在出牌階段，手牌仍為 2 張
+- **THEN** 出牌者剩 1 張，輪到另一位玩家抽牌
 
-### Requirement: 缺口：牌堆抽完不會結束一輪
+### Requirement: 牌堆抽完結算
 
-牌堆抽完後，系統目前 SHALL 不結束本輪，下一位玩家抽牌會失敗。
+牌堆抽完時，系統 SHALL 比手牌點數，較大者得分並開下一輪；同點比棄牌總和。
 
 #### Scenario: 抽完最後一張（PLAY-9）
 
-- **WHEN** 玩家抽走最後一張牌並出牌，下一位玩家抽牌
-- **THEN** 抽牌拋錯，仍是第 1 輪
+- **WHEN** 玩家抽走最後一張牌並出牌
+- **THEN** 手牌較大者得 1 分，進入第 2 輪
 
-### Requirement: 缺口：牌堆空時王子失敗
+### Requirement: 牌堆空時的王子
 
-牌堆抽完後打出王子，目前 SHALL 失敗；原版讓目標拿移除的牌。
+牌堆抽完後打出王子，目標 SHALL 改拿開局移除的牌。
 
 #### Scenario: 牌堆空時打出王子（PLAY-10）
 
 - **WHEN** 牌堆已空，玩家對對手打出王子
-- **THEN** 操作拋錯
+- **THEN** 目標拿到移除的牌
 
-### Requirement: 缺口：侍女保護立刻消失
+### Requirement: 侍女保護
 
-侍女保護目前 SHALL 在換下一位玩家時清除，等於沒有效果。
+侍女保護 SHALL 持續到該玩家自己的下一回合抽牌，期間不能被指定。
 
 #### Scenario: 打出侍女（PLAY-11）
 
-- **WHEN** 玩家打出侍女
-- **THEN** 輪到下一位玩家時，保護已消失
+- **WHEN** 玩家打出侍女，下一位玩家指定他
+- **THEN** 指定被拒絕；保護者再次抽牌後保護解除
 
-### Requirement: 缺口：沒有伯爵夫人限制
+### Requirement: 伯爵夫人限制
 
-系統目前 SHALL 接受持有伯爵夫人時打出國王。
+持有伯爵夫人與國王或王子時，系統 SHALL 只接受打出伯爵夫人。
 
 #### Scenario: 持有兩張牌（PLAY-12）
 
 - **WHEN** 玩家持有國王與伯爵夫人，打出國王
-- **THEN** 出牌成功，對手拿到伯爵夫人
+- **THEN** 操作被拒絕
 
-### Requirement: 缺口：衛兵可以猜衛兵
+### Requirement: 衛兵猜測限制
 
-系統目前 SHALL 接受用衛兵猜衛兵。
+系統 SHALL 拒絕用衛兵猜衛兵。
 
 #### Scenario: 猜衛兵（PLAY-13）
 
-- **WHEN** 玩家對持有衛兵的對手猜 1
-- **THEN** 對手被淘汰
+- **WHEN** 玩家用衛兵猜 1
+- **THEN** 操作被拒絕
 
-### Requirement: 缺口：可以指定已淘汰的玩家
+### Requirement: 不能指定已淘汰者
 
-系統目前 SHALL 接受以已淘汰的玩家為目標。
+系統 SHALL 拒絕以已淘汰的玩家為目標。
 
-#### Scenario: 與已淘汰玩家換牌（PLAY-14）
+#### Scenario: 指定已淘汰玩家（PLAY-14）
 
-- **WHEN** 玩家對已淘汰且手上仍有公主的對手打出國王
-- **THEN** 玩家拿到公主
+- **WHEN** 玩家對已淘汰的對手打出國王
+- **THEN** 操作被拒絕
 
-### Requirement: 缺口：可以不指定目標
+### Requirement: 目標必填與無目標
 
-需要目標的牌，系統目前 SHALL 接受不指定目標並跳過效果，即使有可指定的對手。
+需要目標的牌，有可指定的對手時 SHALL 必須指定；其他人都受保護時 SHALL 照常棄牌、效果不發生。
 
-#### Scenario: 男爵不指定目標（PLAY-15）
+#### Scenario: 男爵的目標（PLAY-15）
 
-- **WHEN** 玩家打出男爵但沒有指定目標
-- **THEN** 無人淘汰，換下一位玩家
+- **WHEN** 玩家不指定目標打出男爵；另一局對手全受保護
+- **THEN** 前者被拒絕，後者棄牌並記錄效果不發生
 
-### Requirement: 缺口：兩人局少移除三張
+### Requirement: 兩人局移除牌
 
-兩人局目前 SHALL 只移除 1 張牌；原版共移除 4 張。
+兩人局 SHALL 移除 1 張面朝下與 3 張面朝上的牌。
 
 #### Scenario: 兩人開局（PLAY-16）
 
 - **WHEN** 兩人開始遊戲
-- **THEN** 牌堆剩 13 張
+- **THEN** 公開 3 張，抽牌前牌堆剩 10 張
 
-### Requirement: 缺口：先手不是上一輪勝者
+### Requirement: 新一輪先手
 
-新一輪目前 SHALL 不依上一輪勝者決定先手。
+新一輪 SHALL 由上一輪勝者先手。
 
 #### Scenario: 第二位玩家贏得上一輪（PLAY-17）
 
 - **WHEN** 第二位玩家獲勝後進入新一輪
-- **THEN** 由第一位玩家開始
+- **THEN** 由第二位玩家開始
 
-### Requirement: 缺口：最後一次出牌沒有保存
+### Requirement: 最後一次出牌
 
-結束遊戲的出牌，目前 SHALL 只寫入勝者與結束狀態，不寫入牌局變化。
+結束遊戲的出牌 SHALL 連同牌局變化一起寫入。
 
 #### Scenario: 獲勝的出牌（PLAY-18）
 
 - **WHEN** 玩家用衛兵淘汰對手並贏得遊戲
-- **THEN** 勝者手牌仍為 2 張，對手仍標為存活
+- **THEN** 勝者剩 1 張手牌，對手標為淘汰，房間已結束
 
 ## Evidence and limits
 
@@ -179,18 +179,19 @@
 | 王子 | PLAY-5 | `tests/current-state/play.check.js` | 王子讓目標棄牌重抽，棄到公主則淘汰 | 通過 |
 | 公主與計分 | PLAY-6 | `tests/current-state/play.check.js` | 打出公主的玩家淘汰，剩一人時該玩家得一分並開始新一輪 | 通過 |
 | 兩人局結束條件 | PLAY-7 | `tests/current-state/play.check.js` | 兩人局拿到第 7 分時遊戲結束 | 通過 |
-| 缺口：第一次出牌就失敗 | PLAY-8 | `tests/current-state/play.check.js` | 缺口：正常開局後第一次出牌就失敗，牌局停在出牌階段 | 通過 |
-| 缺口：牌堆抽完不會結束一輪 | PLAY-9 | `tests/current-state/play.check.js` | 缺口：牌堆抽完後下一位玩家抽牌失敗，本輪不會結束 | 通過 |
-| 缺口：牌堆空時王子失敗 | PLAY-10 | `tests/current-state/play.check.js` | 缺口：牌堆抽完後打出王子失敗，目標拿不到移除的牌 | 通過 |
-| 缺口：侍女保護立刻消失 | PLAY-11 | `tests/current-state/play.check.js` | 缺口：侍女保護在換下一位玩家時就消失 | 通過 |
-| 缺口：沒有伯爵夫人限制 | PLAY-12 | `tests/current-state/play.check.js` | 缺口：持有國王與伯爵夫人時可以打出國王 | 通過 |
-| 缺口：衛兵可以猜衛兵 | PLAY-13 | `tests/current-state/play.check.js` | 缺口：衛兵可以猜衛兵 | 通過 |
-| 缺口：可以指定已淘汰的玩家 | PLAY-14 | `tests/current-state/play.check.js` | 缺口：可以指定已淘汰的玩家 | 通過 |
-| 缺口：可以不指定目標 | PLAY-15 | `tests/current-state/play.check.js` | 缺口：需要目標的牌可以不指定目標，效果不發生 | 通過 |
-| 缺口：兩人局少移除三張 | PLAY-16 | `tests/current-state/play.check.js` | 缺口：兩人局只移除 1 張牌 | 通過 |
-| 缺口：先手不是上一輪勝者 | PLAY-17 | `tests/current-state/play.check.js` | 缺口：新一輪不是由上一輪勝者開始 | 通過 |
-| 缺口：最後一次出牌沒有保存 | PLAY-18 | `tests/current-state/play.check.js` | 缺口：結束遊戲的最後一次出牌沒有寫入牌局 | 通過 |
+| 出牌寫回 | PLAY-8 | `tests/current-state/play.check.js` | 正常開局後抽牌、出牌都會寫回並換下一位 | 通過 |
+| 牌堆抽完結算 | PLAY-9 | `tests/current-state/play.check.js` | 牌堆抽完後比手牌，較大者得分並開下一輪 | 通過 |
+| 牌堆空時的王子 | PLAY-10 | `tests/current-state/play.check.js` | 牌堆抽完時王子的目標改拿開局移除的牌 | 通過 |
+| 侍女保護 | PLAY-11 | `tests/current-state/play.check.js` | 侍女保護持續到自己的下一回合，期間不能被指定 | 通過 |
+| 伯爵夫人限制 | PLAY-12 | `tests/current-state/play.check.js` | 持有國王與伯爵夫人時必須打出伯爵夫人 | 通過 |
+| 衛兵猜測限制 | PLAY-13 | `tests/current-state/play.check.js` | 衛兵不能猜衛兵 | 通過 |
+| 不能指定已淘汰者 | PLAY-14 | `tests/current-state/play.check.js` | 不能指定已淘汰的玩家 | 通過 |
+| 目標必填與無目標 | PLAY-15 | `tests/current-state/play.check.js` | 有可指定玩家時必須指定；其他人都受保護時效果不發生 | 通過 |
+| 兩人局移除牌 | PLAY-16 | `tests/current-state/play.check.js` | 兩人局移除 1 張面朝下與 3 張面朝上 | 通過 |
+| 新一輪先手 | PLAY-17 | `tests/current-state/play.check.js` | 新一輪由上一輪勝者先手 | 通過 |
+| 最後一次出牌 | PLAY-18 | `tests/current-state/play.check.js` | 結束遊戲的最後一次出牌會寫入牌局 | 通過 |
 
 - 出牌順序依玩家 id 排列，不依加入順序；id 由 Firebase 隨機產生，所以先手不一定是房主。
-- PLAY-1、8、16 從正常開局測試。其餘測試直接寫入牌局，並先在每人棄牌堆放一張牌；因為 PLAY-8，玩家目前走不到這些行為。
-- 測試直接呼叫服務，不經過畫面。牧師沒有測試。
+- PLAY-1、8、16 從正常開局測試，其餘測試直接寫入指定牌局。
+- 測試直接呼叫服務，不經過畫面。牧師在 `src/__tests__/onlinePlay.test.js` 有單元測試。
+- 牧師看到的牌寫在 `players/{id}/peek`，任何登入者都讀得到（見 SEC-2）。

@@ -290,12 +290,21 @@
 
 ### Discovered During Work
 
-- [ ] 大廳不能建立或加入房間（UI-2、UI-3、ROOM-4、ROOM-5）
-- [ ] 開始遊戲後牌桌空白（UI-4）
-- [ ] 第一次出牌就失敗，牌堆抽完也不會結束一輪（PLAY-8、PLAY-9）
-- [ ] 任何登入者都能看到手牌、修改或刪除房間（SEC-2、SEC-3）
-- [ ] 線上對戰改用 `src/game/` 的規則，並修正其餘標「缺口」的需求
-- [ ] 修正 `npm run lint` 的參數，以及 `npm test` 誤收的測試檔
+- [x] 大廳不能建立或加入房間（UI-2、UI-3、ROOM-4、ROOM-5）— 2026-12-05 修復
+- [x] 開始遊戲後牌桌空白（UI-4）— 2026-12-05 修復
+- [x] 第一次出牌就失敗，牌堆抽完也不會結束一輪（PLAY-8～18、ROOM-6、ROOM-7）— 2026-12-05 修復
+- [ ] 任何登入者都能看到手牌（含牧師的 `peek`）、修改或刪除房間（SEC-2、SEC-3）
+- [ ] 線上對戰（`src/services/online*.js`）與 `src/game/` 仍是兩套規則；`src/game/` 的 ENG-4～10 缺口未修
+- [x] 修正 `npm run lint` 的參數，以及 `npm test` 誤收的測試檔 — 2026-12-05 修復
+- [ ] 創建房間視窗的「私人房間」選項沒有作用
+- [ ] 根目錄 `playwright.config.js` 仍連正式 Firebase
+
+## 🛠️ 修復建房、白屏與出牌
+
+- [x] **依現況規格修復建房加房、遊戲白屏與出牌失敗，emulator 實測多人到完整結算** (Added 2026-12-05, Completed 2026-12-05)
+  - ✓ 線上規則移到 `src/services/onlineRound.js`、`src/services/onlinePlay.js`，依 AEG 2012 版
+  - ✓ 牌桌拆成 `GameTable`、`PlayControls`、`WaitingRoom`、`GameOver`；大廳拆出 `LobbyHeader`、`RoomList`、`DemoModeBanner`
+  - ✓ 新增單元測試 35 個、元件測試 10 個；emulator 服務測試 42/42、畫面測試 7/7（UI-7 從大廳打到整場結算）
 
 ---
 
