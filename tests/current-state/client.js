@@ -13,7 +13,7 @@ export async function createClient(name) {
 
 const card = (value) => ({ value, name: `card${value}`, nameEn: `card${value}` });
 
-/** 同時寫入 host 與 hostId 的房間；應用程式自己的兩條建房路徑都只寫其中一個 */
+/** 直接寫入一個所有人都已準備的房間，可選擇是否立即開始 */
 export async function openRoom(players, { start = true } = {}) {
   const roomId = `room_${crypto.randomUUID()}`;
   const [host] = players;
@@ -35,10 +35,7 @@ export async function readState(client) {
   return (await client.firebase.getRoom(client.room.currentRoomId)).gameState;
 }
 
-/**
- * 直接寫入牌局，第一位玩家待出牌。棄牌堆預設各有一張衛兵，
- * 因為空的棄牌堆存不進資料庫，會讓出牌直接失敗。
- */
+/** 直接寫入牌局，第一位玩家待出牌；棄牌堆預設各有一張衛兵 */
 export async function seedState(players, { hands, discards, deck = [1, 1, 2], scores = [], ...rest }) {
   await players[0].firebase.updateGameState(players[0].room.currentRoomId, {
     players: Object.fromEntries(players.map((p, i) => [p.uid, {

@@ -4,10 +4,11 @@ export default defineConfig({
   test: {
     globals: true,
     environment: 'node',
+    include: ['src/**/*.test.{js,jsx}'],
     coverage: {
       provider: 'v8',
       reporter: ['text', 'json', 'html'],
-      include: ['src/game/**/*.js'],
+      include: ['src/game/**/*.js', 'src/services/online*.js'],
       exclude: ['src/game/**/*.test.js', 'src/__tests__/**'],
       all: true,
       lines: 80,

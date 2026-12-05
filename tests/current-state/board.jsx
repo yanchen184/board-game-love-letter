@@ -5,7 +5,7 @@ import firebaseService from '../../src/services/FirebaseService';
 import '../../src/styles/index.css';
 import '../../src/styles/theme.css';
 
-// 大廳目前進不了牌桌，測試由此頁直接開啟正式的牌桌元件
+// 測試由此頁直接寫入指定牌局，再開啟正式的牌桌元件
 window.board = {
   signIn: (name) => authService.signInAnonymous(name),
   createRoom: (id, data) => firebaseService.createRoom(id, data),

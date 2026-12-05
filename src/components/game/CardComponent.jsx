@@ -1,6 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import { motion } from 'framer-motion';
 import gsap from 'gsap';
+import PropTypes from 'prop-types';
 
 const cardData = {
   1: { name: '衛兵', nameEn: 'Guard', value: 1, color: 'card-guard', icon: '⚔️', count: 5 },
@@ -33,6 +34,8 @@ const CardComponent = ({ cardType, size = 'medium', isSelected = false, isHidden
     }
   }, [isSelected]);
 
+  if (!card && !isHidden) return null;
+
   if (isHidden) {
     return (
       <motion.div
@@ -54,7 +57,10 @@ const CardComponent = ({ cardType, size = 'medium', isSelected = false, isHidden
   return (
     <motion.div
       ref={cardRef}
-      className={`${sizeClasses[size]} relative cursor-pointer transform-3d`}
+      className={`${sizeClasses[size]} relative ${onPlay ? 'cursor-pointer' : ''} transform-3d`}
+      role={onPlay ? 'button' : undefined}
+      aria-label={`${card.value} ${card.name}`}
+      aria-pressed={onPlay ? isSelected : undefined}
       initial={{ rotateY: 180 }}
       animate={{ rotateY: 0 }}
       transition={{ duration: 0.6, type: 'spring' }}
@@ -128,6 +134,22 @@ const CardComponent = ({ cardType, size = 'medium', isSelected = false, isHidden
       </div>
     </motion.div>
   );
+};
+
+CardComponent.propTypes = {
+  cardType: PropTypes.number,
+  size: PropTypes.oneOf(['small', 'medium', 'large']),
+  isSelected: PropTypes.bool,
+  isHidden: PropTypes.bool,
+  onPlay: PropTypes.func,
+};
+
+CardComponent.defaultProps = {
+  cardType: undefined,
+  size: 'medium',
+  isSelected: false,
+  isHidden: false,
+  onPlay: undefined,
 };
 
 export default CardComponent;

@@ -83,84 +83,104 @@ describe('online-play 基本流程', () => {
   });
 });
 
-describe('online-play 缺口', () => {
-  it('PLAY-8 缺口：正常開局後第一次出牌就失敗，牌局停在出牌階段', async () => {
+describe('online-play 規則回歸', () => {
+  it('PLAY-8 正常開局後抽牌、出牌都會寫回並換下一位', async () => {
     const [first, second] = await openInTurnOrder([a, b]);
     await first.room.drawCard();
-    await expect(first.room.playCard(0, second.uid, 8)).rejects.toThrow("reading 'push'");
+    await first.firebase.updateRoom(first.room.currentRoomId, {
+      [`gameState/players/${first.uid}/hand`]: [{ value: 4, name: '侍女' }, { value: 1, name: '衛兵' }],
+    });
+    await first.room.playCard(0);
     const state = await readState(first);
-    expect([state.phase, state.players[first.uid].hand.length]).toEqual(['play', 2]);
+    expect(values(state.players[first.uid].discardPile)).toEqual([4]);
+    expect(state.currentPlayerIds[state.currentPlayerIndex]).toBe(second.uid);
+    expect(state.phase).toBe('draw');
   });
 
-  it('PLAY-9 缺口：牌堆抽完後下一位玩家抽牌失敗，本輪不會結束', async () => {
+  it('PLAY-9 牌堆抽完後比手牌，較大者得分並開下一輪', async () => {
     await table({ hands: [[1], [2]], deck: [4], phase: 'draw' }, [a, b]);
     await a.room.drawCard();
     await a.room.playCard(1);
-    await expect(b.room.drawCard()).rejects.toThrow("reading 'length'");
-    expect((await readState(a)).round).toBe(1);
+    const state = await readState(a);
+    expect(state.players[b.uid].score).toBe(1);
+    expect(state.round).toBe(2);
   });
 
-  it('PLAY-10 缺口：牌堆抽完後打出王子失敗，目標拿不到移除的牌', async () => {
-    await table({ hands: [[5, 1], [4], [3]], deck: [] });
-    await expect(a.room.playCard(0, b.uid)).rejects.toThrow("reading 'length'");
+  it('PLAY-10 牌堆抽完時王子的目標改拿開局移除的牌', async () => {
+    await table({ hands: [[5, 1], [4], [2]], deck: [] });
+    await a.room.playCard(0, b.uid);
+    const state = await readState(a);
+    expect(state.log.some((e) => e.message.includes('棄掉了 card4 並重抽'))).toBe(true);
+    expect(state.players[b.uid].score).toBe(1);
   });
 
-  it('PLAY-11 缺口：侍女保護在換下一位玩家時就消失', async () => {
+  it('PLAY-11 侍女保護持續到自己的下一回合，期間不能被指定', async () => {
     await table({ hands: [[4, 1], [2], [3]] });
     await a.room.playCard(0);
-    expect((await player(a)).isProtected).toBe(false);
+    expect((await player(a)).isProtected).toBe(true);
+    await b.room.drawCard();
+    const hand = (await player(b)).hand;
+    await expect(b.room.playCard(hand.findIndex((x) => x.value === 2), a.uid))
+      .rejects.toThrow('不能指定這位玩家');
   });
 
-  it('PLAY-12 缺口：持有國王與伯爵夫人時可以打出國王', async () => {
+  it('PLAY-12 持有國王與伯爵夫人時必須打出伯爵夫人', async () => {
     await table({ hands: [[6, 7], [2], [3]] });
-    await a.room.playCard(0, b.uid);
-    expect(values((await player(b)).hand)).toEqual([7]);
+    await expect(a.room.playCard(0, b.uid)).rejects.toThrow('必須打出伯爵夫人');
+    expect(values((await player(a)).hand)).toEqual([6, 7]);
   });
 
-  it('PLAY-13 缺口：衛兵可以猜衛兵', async () => {
+  it('PLAY-13 衛兵不能猜衛兵', async () => {
     await table({ hands: [[1, 2], [1], [3]] });
-    await a.room.playCard(0, b.uid, 1);
-    expect((await player(b)).isAlive).toBe(false);
+    await expect(a.room.playCard(0, b.uid, 1)).rejects.toThrow('不能猜衛兵');
+    expect((await player(b)).isAlive).toBe(true);
   });
 
-  it('PLAY-14 缺口：可以指定已淘汰的玩家', async () => {
+  it('PLAY-14 不能指定已淘汰的玩家', async () => {
     await table({ hands: [[1, 2], [8], [3]] });
     await a.room.playCard(0, b.uid, 8);
-    await b.firebase.updateRoom(b.room.currentRoomId, {
+    await a.firebase.updateRoom(a.room.currentRoomId, {
       'gameState/currentPlayerIndex': 0,
       'gameState/phase': 'play',
       [`gameState/players/${a.uid}/hand`]: [{ value: 6, name: 'card6' }, { value: 2, name: 'card2' }],
     });
-    await a.room.playCard(0, b.uid);
-    expect(values((await player(a)).hand)).toEqual([8]);
+    await expect(a.room.playCard(0, b.uid)).rejects.toThrow('不能指定這位玩家');
   });
 
-  it('PLAY-15 缺口：需要目標的牌可以不指定目標，效果不發生', async () => {
+  it('PLAY-15 有可指定玩家時必須指定；其他人都受保護時效果不發生', async () => {
     await table({ hands: [[3, 8], [2], [4]] });
+    await expect(a.room.playCard(0)).rejects.toThrow('請選擇目標玩家');
+    await a.firebase.updateRoom(a.room.currentRoomId, {
+      [`gameState/players/${b.uid}/isProtected`]: true,
+      [`gameState/players/${c.uid}/isProtected`]: true,
+    });
     await a.room.playCard(0);
     const state = await readState(a);
     expect(Object.values(state.players).every((p) => p.isAlive)).toBe(true);
     expect(state.currentPlayerIndex).toBe(1);
   });
 
-  it('PLAY-16 缺口：兩人局只移除 1 張牌', async () => {
+  it('PLAY-16 兩人局移除 1 張面朝下與 3 張面朝上', async () => {
     await openRoom([a, b]);
-    expect((await readState(a)).deck).toHaveLength(13);
+    const state = await readState(a);
+    expect(state.deck).toHaveLength(10);
+    expect(state.faceUpCards).toHaveLength(3);
+    expect(state.removedCard).toBeTruthy();
   });
 
-  it('PLAY-17 缺口：新一輪不是由上一輪勝者開始', async () => {
+  it('PLAY-17 新一輪由上一輪勝者先手', async () => {
     await table({ hands: [[8, 1], [2]] }, [a, b]);
     await a.room.playCard(0);
     const state = await readState(a);
     expect(state.players[b.uid].score).toBe(1);
-    expect(state.currentPlayerIds[state.currentPlayerIndex]).toBe(a.uid);
+    expect(state.currentPlayerIds[state.currentPlayerIndex]).toBe(b.uid);
   });
 
-  it('PLAY-18 缺口：結束遊戲的最後一次出牌沒有寫入牌局', async () => {
+  it('PLAY-18 結束遊戲的最後一次出牌會寫入牌局', async () => {
     await table({ hands: [[1, 2], [5]], scores: [6, 0] }, [a, b]);
     await a.room.playCard(0, b.uid, 5);
     const state = await readState(a);
-    expect(values(state.players[a.uid].hand)).toEqual([1, 2]);
-    expect(state.players[b.uid].isAlive).toBe(true);
+    expect(values(state.players[a.uid].hand)).toEqual([2]);
+    expect(state.players[b.uid].isAlive).toBe(false);
   });
 });

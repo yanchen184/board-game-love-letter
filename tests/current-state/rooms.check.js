@@ -38,31 +38,39 @@ describe('room-lifecycle', () => {
     await expect(c.room.joinRoom('missing')).rejects.toThrow('房間不存在');
   });
 
-  it('ROOM-4 缺口：GameRoomService 建立的房間缺少 host，被資料庫規則拒絕', async () => {
-    await expect(a.room.createRoom('房間')).rejects.toThrow(/PERMISSION_DENIED|Permission denied/);
+  it('ROOM-4 GameRoomService 建立的房間通過資料庫規則，其他人可以加入', async () => {
+    const id = await a.room.createRoom('房間', 3, '甲');
+    await b.room.joinRoom(id, '乙');
+    const room = await roomOf(a);
+    expect([room.host, room.hostId, room.status]).toEqual([a.uid, a.uid, 'waiting']);
+    expect(room.players[b.uid].name).toBe('乙');
   });
 
-  it('ROOM-5 缺口：只寫 host 的大廳房間，房主無法開始遊戲', async () => {
+  it('ROOM-5 只寫 host 的大廳房間，房主仍可以開始遊戲', async () => {
     const id = await openRoom([a, b], { start: false });
     await a.firebase.updateRoom(id, { hostId: null });
-    await expect(a.room.startGame()).rejects.toThrow('只有房主可以開始遊戲');
+    await a.room.startGame();
+    expect((await roomOf(a)).status).toBe('playing');
   });
 
-  it('ROOM-6 缺口：房主離開等待室後沒有人能開始遊戲', async () => {
+  it('ROOM-6 房主離開等待室後由最早加入的玩家接任', async () => {
     await openRoom([a, b, c], { start: false });
     await a.room.leaveRoom();
-    expect((await roomOf(b)).hostId).toBe(a.uid);
-    await expect(b.room.startGame()).rejects.toThrow('只有房主可以開始遊戲');
+    const room = await roomOf(b);
+    expect([room.host, room.hostId]).toEqual([b.uid, b.uid]);
+    await b.room.startGame();
+    expect((await roomOf(b)).status).toBe('playing');
   });
 
-  it('ROOM-7 缺口：輪到的玩家中途離開後，牌局停在該玩家', async () => {
+  it('ROOM-7 輪到的玩家中途離開後，輪到下一位', async () => {
     await openRoom([a, b, c]);
     await seedState([a, b, c], { hands: [[1], [2], [3]], phase: 'draw' });
     await a.room.leaveRoom();
     const state = await readState(b);
-    expect(state.players[a.uid].isAlive).toBe(true);
-    expect(state.currentPlayerIds[state.currentPlayerIndex]).toBe(a.uid);
-    await expect(b.room.drawCard()).rejects.toThrow('不是你的回合');
+    expect(state.players[a.uid]).toBeUndefined();
+    expect(state.currentPlayerIds[state.currentPlayerIndex]).toBe(b.uid);
+    await b.room.drawCard();
+    expect((await readState(b)).phase).toBe('play');
   });
 });
 

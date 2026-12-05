@@ -1,4 +1,4 @@
-import { CARD_DATA, getCardData } from './constants.js';
+import { CARD_DATA } from './constants.js';
 
 /**
  * Represents a single Love Letter card

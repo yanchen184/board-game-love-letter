@@ -9,6 +9,7 @@ import PropTypes from 'prop-types';
 const PlayerArea = ({ player, position, isCurrentPlayer, onSelect }) => {
   const getPositionStyles = () => {
     const baseStyles = "absolute";
+    if (!position) return '';
     switch (position) {
       case 'top':
         return `${baseStyles} flex-col`;
@@ -25,7 +26,7 @@ const PlayerArea = ({ player, position, isCurrentPlayer, onSelect }) => {
     <motion.div
       whileHover={{ scale: 1.05 }}
       onClick={onSelect}
-      className={`${getPositionStyles()} cursor-pointer`}
+      className={`${getPositionStyles()} ${onSelect ? 'cursor-pointer' : ''}`}
     >
       <div
         className={`
@@ -86,6 +87,12 @@ const PlayerArea = ({ player, position, isCurrentPlayer, onSelect }) => {
           )}
         </div>
 
+        {player.discardPile?.length > 0 && (
+          <p className="mt-2 text-xs text-royal-cream/70">
+            棄牌：{player.discardPile.map((card) => card.name).join('、')}
+          </p>
+        )}
+
         {/* Status Indicator */}
         {!player.isActive && (
           <div className="mt-2 text-center">
@@ -99,20 +106,22 @@ const PlayerArea = ({ player, position, isCurrentPlayer, onSelect }) => {
 
 PlayerArea.propTypes = {
   player: PropTypes.shape({
-    id: PropTypes.number.isRequired,
+    id: PropTypes.oneOfType([PropTypes.string, PropTypes.number]).isRequired,
     name: PropTypes.string.isRequired,
     cards: PropTypes.array,
     tokens: PropTypes.number,
     isActive: PropTypes.bool,
+    discardPile: PropTypes.arrayOf(PropTypes.shape({ name: PropTypes.string })),
   }).isRequired,
-  position: PropTypes.oneOf(['top', 'left', 'right']).isRequired,
+  position: PropTypes.oneOf(['top', 'left', 'right']),
   isCurrentPlayer: PropTypes.bool,
   onSelect: PropTypes.func,
 };
 
 PlayerArea.defaultProps = {
+  position: undefined,
   isCurrentPlayer: false,
-  onSelect: () => {},
+  onSelect: undefined,
 };
 
 export default PlayerArea;

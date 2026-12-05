@@ -14,7 +14,8 @@ import {
   off,
   push,
   serverTimestamp,
-  onDisconnect
+  onDisconnect,
+  runTransaction
 } from 'firebase/database';
 
 class FirebaseService {
@@ -151,6 +152,43 @@ class FirebaseService {
     const roomRef = ref(database, `rooms/${roomId}`);
     await remove(roomRef);
     console.log(`✅ Room deleted: ${roomId}`);
+  }
+
+  /**
+   * 以交易方式讀改寫整間房間，避免多位玩家同時操作互相覆蓋
+   * @param {string} roomId - 房間 ID
+   * @param {Function} mutate - 收到目前房間、回傳新房間；拋出錯誤會中止交易
+   * @returns {Promise<Object|null>} 寫入後的房間
+   */
+  async transactRoom(roomId, mutate) {
+    const roomRef = ref(database, `rooms/${roomId}`);
+    let failure = null;
+    let applied = false;
+    const result = await runTransaction(roomRef, (room) => {
+      // Reason: 本機沒有快取時第一次會收到 null，原樣回傳讓 SDK 取得伺服器資料後重跑
+      if (room === null) return room;
+      try {
+        failure = null;
+        applied = true;
+        return mutate(room);
+      } catch (error) {
+        failure = error;
+        return undefined;
+      }
+    });
+    if (failure) throw failure;
+    if (!applied) throw new Error('房間不存在');
+    return result.snapshot.val();
+  }
+
+  /**
+   * 斷線時把玩家標成離線
+   * @param {string} roomId - 房間 ID
+   * @param {string} playerId - 玩家 ID
+   */
+  async markOfflineOnDisconnect(roomId, playerId) {
+    const playerRef = ref(database, `rooms/${roomId}/players/${playerId}`);
+    await onDisconnect(playerRef).update({ isOnline: false });
   }
 
   // ==================== 玩家管理 ====================
