@@ -44,6 +44,7 @@ const WaitingRoom = ({ room, uid, error, onReady, onStart, onLeave }) => {
                   <div>
                     <p className="font-display text-lg text-ink">{player.name}</p>
                     {player.id === (room.host ?? room.hostId) && <p className="text-xs text-royal-purple">房主</p>}
+                    {player.isOnline === false && <p className="text-xs text-red-600">離線</p>}
                   </div>
                 </div>
                 {player.isReady ? (

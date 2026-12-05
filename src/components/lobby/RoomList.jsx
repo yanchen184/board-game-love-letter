@@ -50,7 +50,7 @@ const RoomList = ({ rooms, loading, onCreate, onJoin }) => {
         {visible.map((room) => (
           <motion.div key={room.id} className="room-card" whileHover={{ y: -5 }}>
             <RoomCard
-              room={{ ...room, players: room.players ? Object.keys(room.players).length : 0 }}
+              room={{ ...room, players: room.playerCount ?? 0 }}
               onJoin={() => onJoin(room.id)}
             />
           </motion.div>

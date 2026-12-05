@@ -123,8 +123,9 @@ npm run test:ui         # Run tests with UI
 npm run test:coverage   # Coverage for src/game and src/services/online*.js
 
 # Multiplayer tests against local Firebase emulators (requires firebase-tools)
-firebase emulators:exec --config tests/current-state/firebase.json --only auth,database --project demo-love-letter "npx vitest run --silent --config tests/current-state/vitest.config.js"
-firebase emulators:exec --config tests/current-state/firebase.json --only auth,database --project demo-love-letter "npx playwright test --config tests/current-state/playwright.config.js"
+npm --prefix functions install && npm --prefix functions run build
+firebase emulators:exec --config tests/current-state/firebase.json --only auth,database,functions --project demo-love-letter "npx vitest run --silent --config tests/current-state/vitest.config.js"
+firebase emulators:exec --config tests/current-state/firebase.json --only auth,database,functions --project demo-love-letter "npx playwright test --config tests/current-state/playwright.config.js"
 
 # Linting
 npm run lint            # Check code quality

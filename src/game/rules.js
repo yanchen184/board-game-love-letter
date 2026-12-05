@@ -197,8 +197,10 @@ export function validateTurn({ cardValue, player, target, guessValue, allPlayers
             error: 'All other players protected. Must target self or choose not to play Prince.',
           };
         }
+      } else {
+        // Reason: the card is discarded with no effect, so no target or guess is needed
+        return { valid: true };
       }
-      // Other cards: action is wasted but allowed
     } else {
       // Validate target
       if (!target) {

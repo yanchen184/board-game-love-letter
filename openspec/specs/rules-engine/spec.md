@@ -42,59 +42,59 @@
 - **WHEN** 兩位玩家手牌相同、棄牌總和相同
 - **THEN** 座位較前的玩家得勝
 
-### Requirement: 缺口：侍女保護太早消失
+### Requirement: 侍女保護期間
 
-侍女保護目前 SHALL 在下一位玩家的回合開始時清除；原版持續到自己的下一回合開始。
+侍女保護 SHALL 持續到打出者自己的下一回合開始。
 
-#### Scenario: 換下一位玩家（ENG-4）
+#### Scenario: 其他玩家的回合（ENG-4）
 
 - **WHEN** 玩家打出侍女後換下一位玩家
-- **THEN** 保護已消失
+- **THEN** 保護仍在；輪回打出者時保護才消失
 
-### Requirement: 缺口：不合法出牌會改變手牌
+### Requirement: 不合法出牌不改變狀態
 
-引擎目前 SHALL 先抽牌再檢查，被拒絕的出牌仍留下抽到的牌。
+被拒絕的出牌 SHALL 讓手牌與牌堆維持出牌前的內容與順序。
 
 #### Scenario: 出牌被拒絕後重試（ENG-5）
 
 - **WHEN** 玩家打出手上沒有的牌，再改打合法的牌
-- **THEN** 第一次被拒絕但手牌變成 2 張，第二次因手牌已滿失敗
+- **THEN** 第一次被拒絕、手牌與牌堆不變，第二次成功
 
-### Requirement: 缺口：對手全受保護時無法正常出牌
+### Requirement: 沒有可指定的目標
 
-引擎目前 SHALL 在棄牌後因缺少目標而拋錯；原版是照常棄牌、沒有效果。
+對手全受保護時，打出需要指定他人的牌 SHALL 照常棄牌、沒有效果，不需要目標或猜測。
 
-#### Scenario: 沒有可指定的目標（ENG-6）
+#### Scenario: 對手全受保護（ENG-6）
 
 - **WHEN** 對手全受保護，玩家打出衛兵、牧師、男爵或國王
-- **THEN** 牌已進棄牌堆，操作拋出錯誤
+- **THEN** 牌進棄牌堆，結果標示沒有目標，對手手牌不變
 
-### Requirement: 缺口：先手不是上一輪勝者
+### Requirement: 上一輪勝者先手
 
-新一輪目前 SHALL 固定由第一位玩家開始；原版由上一輪勝者開始。
+新一輪 SHALL 由上一輪勝者開始；第一輪由第一位玩家開始。
 
 #### Scenario: 第二位玩家贏得上一輪（ENG-7）
 
 - **WHEN** 第二位玩家獲勝後開始新一輪
-- **THEN** 仍由第一位玩家開始
+- **THEN** 由第二位玩家開始
 
 ### Requirement: 缺口：兩人局少移除一張
 
-兩人局目前 SHALL 移除 3 張牌；原版移除 1 張蓋牌加 3 張明牌，共 4 張。
+兩人局目前 SHALL 移除 3 張牌；AEG 2012 版移除 1 張蓋牌加 3 張明牌，共 4 張，線上對戰也是 4 張。專案 `CLAUDE.md` 寫 3 張，與規則書不同，所以引擎維持原樣待決。
 
 #### Scenario: 兩人開局（ENG-9）
 
 - **WHEN** 兩人開始新一輪
 - **THEN** 移除 3 張，牌堆剩 11 張
 
-### Requirement: 缺口：還原存檔改變牌堆
+### Requirement: 還原存檔保留牌堆
 
-還原存檔目前 SHALL 只保留牌堆張數，不保留內容。
+還原存檔 SHALL 保留牌堆的內容與順序；沒有牌堆內容的存檔（隱藏手牌的輸出）SHALL 被拒絕還原。
 
 #### Scenario: 還原存檔（ENG-10）
 
 - **WHEN** 牌堆為公主、伯爵夫人、國王時存檔再還原
-- **THEN** 牌堆變成三張衛兵
+- **THEN** 牌堆仍是公主、伯爵夫人、國王，順序相同
 
 ## Evidence and limits
 
@@ -104,11 +104,12 @@
 | 伯爵夫人強制打出 | ENG-2 | `tests/current-state/engine.check.js` | 伯爵夫人與 %i 同時在手時只能打伯爵夫人 | 通過 |
 | 衛兵猜測限制 | ENG-3 | `tests/current-state/engine.check.js` | 衛兵不能猜衛兵 | 通過 |
 | 完全同分 | ENG-8 | `tests/current-state/engine.check.js` | 手牌與棄牌總和都相同時，只有座位較前的玩家得勝 | 通過 |
-| 缺口：侍女保護太早消失 | ENG-4 | `tests/current-state/engine.check.js` | 缺口：侍女保護在下一位玩家回合開始時就消失 | 通過 |
-| 缺口：不合法出牌會改變手牌 | ENG-5 | `tests/current-state/engine.check.js` | 缺口：不合法出牌後手牌多一張，重試會失敗 | 通過 |
-| 缺口：對手全受保護時無法正常出牌 | ENG-6 | `tests/current-state/engine.check.js` | 缺口：對手全受保護時打出 %i 會在棄牌後拋錯 | 通過 |
-| 缺口：先手不是上一輪勝者 | ENG-7 | `tests/current-state/engine.check.js` | 缺口：新一輪固定由第一位玩家開始 | 通過 |
-| 缺口：兩人局少移除一張 | ENG-9 | `tests/current-state/engine.check.js` | 缺口：兩人局只移除 3 張 | 通過 |
-| 缺口：還原存檔改變牌堆 | ENG-10 | `tests/current-state/engine.check.js` | 缺口：還原存檔後牌堆內容與存檔時不同 | 通過 |
+| 侍女保護期間 | ENG-4 | `tests/current-state/engine.check.js` | 侍女保護持續到自己的下一回合開始 | 通過 |
+| 不合法出牌不改變狀態 | ENG-5 | `tests/current-state/engine.check.js` | 不合法出牌不改變手牌與牌堆，可重試 | 通過 |
+| 沒有可指定的目標 | ENG-6 | `tests/current-state/engine.check.js` | 對手全受保護時打出 %i：棄牌、不發動、不需目標與猜測 | 通過 |
+| 上一輪勝者先手 | ENG-7 | `tests/current-state/engine.check.js` | 新一輪由上一輪勝者開始 | 通過 |
+| 缺口：兩人局少移除一張 | ENG-9 | `tests/current-state/engine.check.js` | 規則不明（未改）：兩人局只移除 3 張，與線上版 1 暗 + 3 明不同 | 通過 |
+| 還原存檔保留牌堆 | ENG-10 | `tests/current-state/engine.check.js` | 還原存檔後牌堆內容與順序和存檔時相同 | 通過 |
 
-- 引擎另有既有單元測試 281 個，全部通過，`src/game` 敘述覆蓋率 98.3%。
+- ENG-4～7、ENG-10 的依據：`PLANNING.md`「Handmaid: Protection until next turn」、`INITIAL.md` 侍女說明、AEG 2012 版規則書；線上對戰已有相同行為（PLAY-11、PLAY-15、PLAY-17）。
+- `src/__tests__/GameState.test.js`、`gameFlow.test.js` 另有對應單元測試。

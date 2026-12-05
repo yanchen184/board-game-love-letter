@@ -30,36 +30,38 @@ describe('rules-engine', () => {
     expect(() => game.takeTurn({ cardValue: 1, target: players[1], guessValue: 1 })).toThrow('Cannot guess Guard');
   });
 
-  it('ENG-4 缺口：侍女保護在下一位玩家回合開始時就消失', () => {
+  it('ENG-4 侍女保護持續到自己的下一回合開始', () => {
     const { game, players } = setup([[4], [1]], [2, 3]);
     game.takeTurn({ cardValue: 4 });
+    expect(players[0].protected).toBe(true);
+    game.nextTurn();
     expect(players[0].protected).toBe(true);
     game.nextTurn();
     expect(players[0].protected).toBe(false);
   });
 
-  it('ENG-5 缺口：不合法出牌後手牌多一張，重試會失敗', () => {
+  it('ENG-5 不合法出牌不改變手牌與牌堆，可重試', () => {
     const { game, players } = setup([[1], [2]], [4, 3]);
     expect(() => game.takeTurn({ cardValue: 8 })).toThrow('not in hand');
-    expect(players[0].hand).toEqual([1, 3]);
-    expect(() => game.takeTurn({ cardValue: 1, target: players[1], guessValue: 2 })).toThrow('Hand is full');
+    expect(players[0].hand).toEqual([1]);
+    expect(game.deck.getCards()).toEqual([4, 3]);
+    expect(game.takeTurn({ cardValue: 1, target: players[1], guessValue: 2 }).correct).toBe(true);
   });
 
-  it.each([[1, 5], [2, null], [3, null], [6, null]])(
-    'ENG-6 缺口：對手全受保護時打出 %i 會在棄牌後拋錯',
-    (cardValue, guessValue) => {
-      const { game, players } = setup([[cardValue], [2]], [1, 4]);
-      players[1].setProtection();
-      expect(() => game.takeTurn({ cardValue, guessValue })).toThrow(/requires/);
-      expect(players[0].discardPile).toEqual([cardValue]);
-    },
-  );
+  it.each([1, 2, 3, 6])('ENG-6 對手全受保護時打出 %i：棄牌、不發動、不需目標與猜測', (cardValue) => {
+    const { game, players } = setup([[cardValue], [2]], [1, 4]);
+    players[1].setProtection();
+    expect(game.takeTurn({ cardValue })).toMatchObject({ effect: 'none', noTarget: true });
+    expect(players[0].discardPile).toEqual([cardValue]);
+    expect(players[0].hand).toEqual([4]);
+    expect(players[1].hand).toEqual([2]);
+  });
 
-  it('ENG-7 缺口：新一輪固定由第一位玩家開始', () => {
+  it('ENG-7 新一輪由上一輪勝者開始', () => {
     const { game, players } = setup([[2], [8]], []);
     expect(game.endRound().winner).toBe(players[1].id);
     game.startNewRound();
-    expect(game.getCurrentPlayer().id).toBe(players[0].id);
+    expect(game.getCurrentPlayer().id).toBe(players[1].id);
   });
 
   it('ENG-8 手牌與棄牌總和都相同時，只有座位較前的玩家得勝', () => {
@@ -67,17 +69,16 @@ describe('rules-engine', () => {
     expect(determineRoundWinner(players).id).toBe('p0');
   });
 
-  it('ENG-9 缺口：兩人局只移除 3 張', () => {
+  it('ENG-9 規則不明（未改）：兩人局只移除 3 張，與線上版 1 暗 + 3 明不同', () => {
     const { game } = setup([[], []], []);
     game.startNewRound();
     expect(game.removedCards).toHaveLength(3);
     expect(game.deck.size).toBe(11);
   });
 
-  it('ENG-10 缺口：還原存檔後牌堆內容與存檔時不同', () => {
+  it('ENG-10 還原存檔後牌堆內容與順序和存檔時相同', () => {
     const { game } = setup([[1], [2]], [8, 7, 6]);
     const restored = GameState.fromJSON(JSON.parse(JSON.stringify(game.toJSON())));
-    expect(restored.deck.size).toBe(3);
-    expect(restored.deck.getCards()).toEqual([1, 1, 1]);
+    expect(restored.deck.getCards()).toEqual([8, 7, 6]);
   });
 });

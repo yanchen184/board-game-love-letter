@@ -1,15 +1,15 @@
 import { createRoot } from 'react-dom/client';
 import GameBoard from '../../src/components/game/GameBoardFirebase';
 import authService from '../../src/services/AuthService';
-import firebaseService from '../../src/services/FirebaseService';
 import '../../src/styles/index.css';
 import '../../src/styles/theme.css';
 
-// 測試由此頁直接寫入指定牌局，再開啟正式的牌桌元件
+// 測試在 Node 端以 owner 身分布置牌局後，由此頁登入並開啟正式的牌桌元件
 window.board = {
-  signIn: (name) => authService.signInAnonymous(name),
-  createRoom: (id, data) => firebaseService.createRoom(id, data),
-  updateRoom: (id, data) => firebaseService.updateRoom(id, data),
+  signIn: async (name) => {
+    const user = await authService.signInAnonymous(name);
+    return { uid: user.uid };
+  },
   open: (id) => createRoot(document.getElementById('root')).render(
     <GameBoard gameId={id} playerName="" onLeaveGame={() => {}} />,
   ),

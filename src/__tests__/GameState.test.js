@@ -235,14 +235,14 @@ describe('GameState', () => {
       expect(game.currentPlayerIndex).toBe(2); // Skipped player2
     });
 
-    test('CRITICAL: should clear protections on turn start', () => {
+    test('CRITICAL: should clear only the new current player\'s protection', () => {
       const game = new GameState([player1, player2]);
       player1.setProtection(true);
       player2.setProtection(true);
 
       game.nextTurn();
 
-      expect(player1.protected).toBe(false);
+      expect(player1.protected).toBe(true);
       expect(player2.protected).toBe(false);
     });
   });
@@ -503,6 +503,73 @@ describe('GameState', () => {
 
       expect(restored.gameOver).toBe(true);
       expect(restored.winner.id).toBe('p1');
+    });
+
+    test('should restore exact deck contents and order', () => {
+      const game = new GameState([player1, player2]);
+      game.startNewRound();
+      const deck = game.deck.getCards();
+
+      const restored = GameState.fromJSON(JSON.parse(JSON.stringify(game.toJSON())));
+
+      expect(restored.deck.getCards()).toEqual(deck);
+    });
+
+    test('should refuse a save without deck contents', () => {
+      const game = new GameState([player1, player2]);
+      game.startNewRound();
+
+      expect(game.toJSON(true)).not.toHaveProperty('deck');
+      expect(() => GameState.fromJSON(game.toJSON(true))).toThrow('missing deck');
+    });
+  });
+
+  describe('Round starter', () => {
+    test('round winner starts the next round and survives save/restore', () => {
+      const game = new GameState([player1, player2, player3]);
+      game.startNewRound();
+      player1.hand = [1];
+      player2.hand = [2];
+      player3.hand = [8];
+
+      game.endRound();
+      const restored = GameState.fromJSON(game.toJSON());
+      restored.startNewRound();
+
+      expect(restored.getCurrentPlayer().id).toBe('p3');
+    });
+  });
+
+  describe('Atomic turn validation', () => {
+    test('invalid play leaves hand and deck unchanged so a retry works', () => {
+      const game = new GameState([player1, player2]);
+      player1.hand = [CARD_TYPES.GUARD];
+      player2.hand = [CARD_TYPES.PRIEST];
+      game.deck.cards = [CARD_TYPES.BARON, CARD_TYPES.HANDMAID];
+
+      expect(() => game.takeTurn({ cardValue: CARD_TYPES.PRINCESS })).toThrow('not in hand');
+      expect(player1.hand).toEqual([CARD_TYPES.GUARD]);
+      expect(game.deck.getCards()).toEqual([CARD_TYPES.BARON, CARD_TYPES.HANDMAID]);
+
+      const result = game.takeTurn({ cardValue: CARD_TYPES.HANDMAID });
+      expect(result.card).toBe('Handmaid');
+    });
+  });
+
+  describe('No valid target', () => {
+    test('Guard with every opponent protected is discarded with no effect and no guess', () => {
+      const game = new GameState([player1, player2]);
+      player1.hand = [CARD_TYPES.GUARD];
+      player2.hand = [CARD_TYPES.PRIEST];
+      player2.setProtection(true);
+      game.deck.cards = [CARD_TYPES.BARON];
+
+      const result = game.takeTurn({ cardValue: CARD_TYPES.GUARD });
+
+      expect(result).toMatchObject({ card: 'Guard', effect: 'none', noTarget: true });
+      expect(player1.discardPile).toEqual([CARD_TYPES.GUARD]);
+      expect(player1.hand).toEqual([CARD_TYPES.BARON]);
+      expect(player2.eliminated).toBe(false);
     });
   });
 });

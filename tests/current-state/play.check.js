@@ -1,5 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { createClient, openRoom, readState, seedState, values } from './client.js';
+import { patchRoom, readRoom } from './owner.js';
 
 let a;
 let b;
@@ -78,7 +79,7 @@ describe('online-play 基本流程', () => {
   it('PLAY-7 兩人局拿到第 7 分時遊戲結束', async () => {
     await table({ hands: [[1, 2], [5]], scores: [6, 0] }, [a, b]);
     await a.room.playCard(0, b.uid, 5);
-    const room = await a.firebase.getRoom(a.room.currentRoomId);
+    const room = await readRoom(a.room.currentRoomId);
     expect([room.status, room.gameState.winner]).toEqual(['finished', a.uid]);
   });
 });
@@ -87,7 +88,7 @@ describe('online-play 規則回歸', () => {
   it('PLAY-8 正常開局後抽牌、出牌都會寫回並換下一位', async () => {
     const [first, second] = await openInTurnOrder([a, b]);
     await first.room.drawCard();
-    await first.firebase.updateRoom(first.room.currentRoomId, {
+    await patchRoom(first.room.currentRoomId, {
       [`gameState/players/${first.uid}/hand`]: [{ value: 4, name: '侍女' }, { value: 1, name: '衛兵' }],
     });
     await first.room.playCard(0);
@@ -139,7 +140,7 @@ describe('online-play 規則回歸', () => {
   it('PLAY-14 不能指定已淘汰的玩家', async () => {
     await table({ hands: [[1, 2], [8], [3]] });
     await a.room.playCard(0, b.uid, 8);
-    await a.firebase.updateRoom(a.room.currentRoomId, {
+    await patchRoom(a.room.currentRoomId, {
       'gameState/currentPlayerIndex': 0,
       'gameState/phase': 'play',
       [`gameState/players/${a.uid}/hand`]: [{ value: 6, name: 'card6' }, { value: 2, name: 'card2' }],
@@ -150,7 +151,7 @@ describe('online-play 規則回歸', () => {
   it('PLAY-15 有可指定玩家時必須指定；其他人都受保護時效果不發生', async () => {
     await table({ hands: [[3, 8], [2], [4]] });
     await expect(a.room.playCard(0)).rejects.toThrow('請選擇目標玩家');
-    await a.firebase.updateRoom(a.room.currentRoomId, {
+    await patchRoom(a.room.currentRoomId, {
       [`gameState/players/${b.uid}/isProtected`]: true,
       [`gameState/players/${c.uid}/isProtected`]: true,
     });

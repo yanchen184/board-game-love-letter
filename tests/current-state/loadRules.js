@@ -1,7 +1,8 @@
 import { readFile } from 'node:fs/promises';
+import { NAMESPACE } from './owner.js';
 
 const RULES_FILE = new URL('../../database.rules.json', import.meta.url);
-const RULES_ENDPOINT = 'http://127.0.0.1:9672/.settings/rules.json?ns=demo-love-letter';
+const RULES_ENDPOINT = `http://127.0.0.1:9672/.settings/rules.json?ns=${NAMESPACE}`;
 
 /** 把 repo 的 database.rules.json 載入本機模擬器 */
 export default async function loadRules() {

@@ -1,32 +1,33 @@
 {
   "rules": {
-    ".read": "auth != null",
-    ".write": "auth != null",
-    "rooms": {
+    ".read": false,
+    ".write": false,
+    "lobby": {
+      ".read": "auth != null"
+    },
+    "games": {
       "$roomId": {
-        ".read": "auth != null",
-        ".write": "auth != null",
-        ".validate": "newData.hasChildren(['name', 'host', 'status', 'createdAt'])",
-        "players": {
-          "$playerId": {
-            ".write": "$playerId === auth.uid || data.parent().parent().child('host').val() === auth.uid",
-            ".validate": "newData.hasChildren(['id', 'name', 'isOnline'])"
-          }
+        "public": {
+          ".read": "auth != null && data.child('players').child(auth.uid).exists()"
         },
-        "gameState": {
-          ".write": "root.child('rooms').child($roomId).child('host').val() === auth.uid || root.child('rooms').child($roomId).child('players').child(auth.uid).exists()"
-        },
-        "messages": {
-          "$messageId": {
-            ".write": "root.child('rooms').child($roomId).child('players').child(auth.uid).exists()",
-            ".validate": "newData.hasChildren(['senderId', 'message', 'timestamp'])"
+        "hands": {
+          "$uid": {
+            ".read": "auth != null && auth.uid === $uid"
           }
-        },
-        "actions": {
-          "$actionId": {
-            ".write": "root.child('rooms').child($roomId).child('players').child(auth.uid).exists()",
-            ".validate": "newData.hasChildren(['playerId', 'type', 'timestamp'])"
-          }
+        }
+      }
+    },
+    "users": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid"
+      }
+    },
+    "presence": {
+      "$roomId": {
+        ".read": "auth != null && root.child('games').child($roomId).child('public/players').child(auth.uid).exists()",
+        "$uid": {
+          ".write": "auth != null && auth.uid === $uid && (!newData.exists() || root.child('games').child($roomId).child('public/players').child(auth.uid).exists())",
+          ".validate": "newData.isBoolean()"
         }
       }
     }

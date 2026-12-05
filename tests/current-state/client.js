@@ -1,4 +1,5 @@
 import { vi } from 'vitest';
+import { readRoom, writeRoom } from './owner.js';
 
 /** 建立一位真的匿名登入模擬器的玩家，各自有獨立的服務實例 */
 export async function createClient(name) {
@@ -13,17 +14,20 @@ export async function createClient(name) {
 
 const card = (value) => ({ value, name: `card${value}`, nameEn: `card${value}` });
 
-/** 直接寫入一個所有人都已準備的房間，可選擇是否立即開始 */
+/** 以 owner 身分寫入一個所有人都已準備的房間，可選擇是否立即開始 */
 export async function openRoom(players, { start = true } = {}) {
   const roomId = `room_${crypto.randomUUID()}`;
   const [host] = players;
-  await host.firebase.createRoom(roomId, {
+  await writeRoom(roomId, {
     name: '測試房',
     host: host.uid,
     hostId: host.uid,
+    hostName: host.name,
     maxPlayers: 4,
+    status: 'waiting',
+    createdAt: 0,
     players: Object.fromEntries(players.map((p, i) => [p.uid, {
-      id: p.uid, name: p.name, isHost: i === 0, isReady: true, isOnline: true, joinedAt: i,
+      id: p.uid, name: p.name, isHost: i === 0, isReady: true, joinedAt: i,
     }])),
   });
   players.forEach((p) => { p.room.currentRoomId = roomId; });
@@ -32,12 +36,14 @@ export async function openRoom(players, { start = true } = {}) {
 }
 
 export async function readState(client) {
-  return (await client.firebase.getRoom(client.room.currentRoomId)).gameState;
+  return (await readRoom(client.room.currentRoomId)).gameState;
 }
 
 /** 直接寫入牌局，第一位玩家待出牌；棄牌堆預設各有一張衛兵 */
 export async function seedState(players, { hands, discards, deck = [1, 1, 2], scores = [], ...rest }) {
-  await players[0].firebase.updateGameState(players[0].room.currentRoomId, {
+  const roomId = players[0].room.currentRoomId;
+  const room = await readRoom(roomId);
+  await writeRoom(roomId, { ...room, status: 'playing', gameState: {
     players: Object.fromEntries(players.map((p, i) => [p.uid, {
       id: p.uid,
       name: p.name,
@@ -55,7 +61,7 @@ export async function seedState(players, { hands, discards, deck = [1, 1, 2], sc
     phase: 'play',
     log: [{ type: 'seed', message: 'seed' }],
     ...rest,
-  });
+  } });
 }
 
 export const values = (cards) => (cards ?? []).map((c) => c.value);

@@ -6,17 +6,23 @@
 
 ## 修復後（分支 `yanchen184/love-letter-openspec-audit`，2026-12-05）
 
-`openspec/specs/` 已改寫為修復後的行為。ROOM-4～7、PLAY-8～18、UI-2～5 不再是缺口，新增 UI-6、UI-7；SEC-2、SEC-3 與 ENG-4～10 仍是缺口。
+`openspec/specs/` 已改寫為修復後的行為。ROOM-4～7、PLAY-8～18、UI-2～5、SEC-2、SEC-3、ENG-4～7、ENG-10 不再是缺口；新增 SEC-4～6、UI-6～11。ENG-8、ENG-9 規則不明，維持原樣（見「待決」）。
+
+### 第二輪：手牌外洩、非成員改房、引擎缺口
+
+- 牌局拆成 `games/{roomId}/public`（所有成員可讀）、`hands/{uid}`（只有本人可讀，含牧師的 `peek`）、`secret`（牌堆與移除的牌，客戶端不可讀）；大廳只放摘要 `lobby/{roomId}`。
+- 客戶端不能直接寫 `games/`、`lobby/`、`users/`；建房、加入、準備、開局、抽牌、出牌、離開都改由 Cloud Functions（`functions/src/index.js`）在交易內檢查成員與回合後寫入。
+- 斷線：`presence/{roomId}/{uid}` 由 `onDisconnect` 清除，牌桌與等待室顯示「離線」；重新整理後依 `users/{uid}/room` 回到牌桌。
+- 引擎（`src/game/`）：侍女保護到自己下一回合（ENG-4）、不合法出牌復原手牌與牌堆（ENG-5）、對手全受保護時照常棄牌（ENG-6）、上一輪勝者先手（ENG-7）、還原存檔保留牌堆（ENG-10）。
 
 | 項目 | 結果 |
 |---|---|
-| OpenSpec 2.3.0 嚴格驗證 | ✅ 5 份、45 個情境，全部對到測試 |
-| 規則引擎與多人服務測試（本機 emulator） | ✅ 42/42 |
-| 畫面流程測試（本機 emulator） | ✅ 7/7；UI-7 兩位玩家從大廳建房、加入、開局，打到一方拿到 7 枚代幣並返回大廳 |
-| `npx vitest run` | ✅ 10 個檔案、326 個測試 |
-| `src/services/online*.js` 覆蓋率 | ✅ 敘述 98.4%、分支 92.5% |
+| OpenSpec 2.3.0 嚴格驗證 | ✅ 5 份、52 個情境，全部對到測試 |
+| 規則引擎與多人服務測試（本機 emulator，含 Functions） | ✅ 45/45；SEC-1～6 涵蓋未登入、非成員讀手牌、讀他人 `peek`、讀 `secret`、成員改分數、非成員改房名或刪房、改大廳、改 `users/{uid}/room` |
+| 畫面流程測試（本機 emulator，含 Functions） | ✅ 11/11；UI-8 三人、UI-9 四人從大廳打到整場結算；UI-10 手機 390×844 無水平捲動且觸控出牌；UI-11 重新整理、關閉分頁、`setOffline` 斷網後回到牌桌，對手看到離線與恢復 |
+| `npx vitest run` | ✅ 14 個檔案、360 個測試 |
 | `npm run lint` | ✅ 0 警告 |
-| `npm run build` | ✅ JS 778.52 kB（gzip 212.91 kB） |
+| `npm run build` | ✅ JS 778.31 kB（gzip 211.90 kB） |
 | 既有 E2E（根目錄 `playwright.config.js`） | 未重跑；它預設連正式 Firebase |
 
 線上對戰的規則改依 AEG 2012 版：兩人局移除 1 張蓋牌加 3 張明牌、侍女保護到自己下次抽牌、伯爵夫人強制、衛兵猜 2～8、王子可指定自己、沒有可指定的人時照常棄牌、牌堆抽完比手牌再比棄牌總和、牌堆空時王子的目標拿移除的牌、上一輪勝者先手。下方「原版規則來源」表的「線上對戰」欄是基線行為。
@@ -37,7 +43,7 @@
 
 `INITIAL.md` 引用的規則書網址已是 404。以下以 [AEG 2012 版規則書](https://web.archive.org/web/2013id_/http://www.alderac.com/tempest/files/2012/09/Love_Letter_Rules_Final.pdf)為準，因為它的 16 張牌與 7/5/4 分門檻和本專案相同。專案原本要依哪一版，**未確認**。
 
-`src/game/` 有一套規則引擎，線上對戰用的是 `GameRoomService` 裡的另一套：
+`src/game/` 有一套規則引擎，線上對戰用的是 `GameRoomService` 裡的另一套。下表兩欄都是基線行為；修復後線上對戰依原版，引擎除 ENG-9 外也依原版：
 
 | 項目 | 原版 | 規則引擎 | 線上對戰 |
 |---|---|---|---|
@@ -71,8 +77,9 @@
 重跑指令（在 repo 根目錄，會自動啟動並關閉本機資料庫）：
 
 ```bash
-firebase emulators:exec --config tests/current-state/firebase.json --only auth,database --project demo-love-letter "npx vitest run --silent --config tests/current-state/vitest.config.js"
-firebase emulators:exec --config tests/current-state/firebase.json --only auth,database --project demo-love-letter "npx playwright test --config tests/current-state/playwright.config.js"
+npm --prefix functions install && npm --prefix functions run build
+firebase emulators:exec --config tests/current-state/firebase.json --only auth,database,functions --project demo-love-letter "npx vitest run --silent --config tests/current-state/vitest.config.js"
+firebase emulators:exec --config tests/current-state/firebase.json --only auth,database,functions --project demo-love-letter "npx playwright test --config tests/current-state/playwright.config.js"
 npx -y @fission-ai/openspec@2.3.0 validate --specs --strict --no-interactive
 ```
 
@@ -94,12 +101,16 @@ npx -y @fission-ai/openspec@2.3.0 validate --specs --strict --no-interactive
 
 ## 未驗
 
-- 衛兵猜測、結算畫面、王子可選自己已由 UI-6、UI-7 與 `src/__tests__/components.test.jsx` 涵蓋；牧師看牌只有 `src/__tests__/onlinePlay.test.js` 的服務層測試，畫面顯示未測；觀戰按鈕仍沒有作用。
-- 同時操作、斷線重連、3 至 4 人的畫面流程、牌桌的手機尺寸。
+- 衛兵猜測、結算畫面、王子可選自己已由 UI-6、UI-7 與 `src/__tests__/components.test.jsx` 涵蓋；牧師看牌的權限由 SEC 測試涵蓋，畫面顯示未測；觀戰按鈕仍沒有作用。
+- 兩位玩家同一瞬間送出操作：Functions 以交易寫入，但沒有測試刻意製造同時送出。
+- 手機只測 Chrome 模擬 390×844；Mobile Safari 與實機未測。
 - 創建房間的「私人房間」選項沒有作用。
-- 正式資料庫的規則與部署：本次沒有部署，也沒有寫入正式資料。
+- 正式環境：本次沒有部署規則與 Functions，也沒有寫入正式資料。部署 Functions 需要 Blaze 方案；正式專案的 Functions 區域（程式預設 `us-central1`）與 Database 位置是否相符未確認。
+- `functions/package.json` 指定 Node 22，本機 emulator 用 Node 24 執行。
 
 ## 待決
 
-- 規則要依 2012 版，還是新版的 21 張牌。專案 `CLAUDE.md` 寫兩人局移除 3 張，與兩版規則書的 4 張都不同。
+- 規則要依 2012 版，還是新版的 21 張牌。專案 `CLAUDE.md` 寫兩人局移除 3 張，與兩版規則書的 4 張都不同；引擎維持 3 張（ENG-9），線上對戰為 4 張。
+- 手牌與棄牌總和都相同時誰勝（ENG-8）：2012 版規則書沒有規定；引擎讓座位較前者得勝，線上對戰同分者都得代幣。
+- 正式上線前要先部署 `database.rules.json` 與 `functions/`，否則新版前端無法建房（客戶端已不能直接寫入）。
 - 是否重新啟用 GitHub Pages。推送到 `main` 會觸發部署 workflow。

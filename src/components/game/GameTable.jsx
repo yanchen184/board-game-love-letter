@@ -46,7 +46,7 @@ const GameTable = ({ room, uid, error, onDraw, onPlay, onLeave, onExit }) => {
         <header className="bg-white/90 backdrop-blur rounded-xl p-3 sm:p-4 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-4 sm:gap-6">
             <Stat label="回合" value={state.round} />
-            <Stat label="牌堆" value={state.deck.length} />
+            <Stat label="牌堆" value={state.deckCount ?? state.deck.length} />
             <Stat label="當前階段" value={PHASE_TEXT[state.phase] ?? state.phase} />
           </div>
           {isMyTurn && (
@@ -69,7 +69,13 @@ const GameTable = ({ room, uid, error, onDraw, onPlay, onLeave, onExit }) => {
           {opponents.map((p) => (
             <PlayerArea
               key={p.id}
-              player={{ ...p, cards: p.hand, tokens: p.score, isActive: p.isAlive }}
+              player={{
+                ...p,
+                cards: Array.from({ length: p.handCount ?? p.hand.length }),
+                tokens: p.score,
+                isActive: p.isAlive,
+                isOnline: room.players?.[p.id]?.isOnline,
+              }}
               isCurrentPlayer={turnId === p.id}
             />
           ))}

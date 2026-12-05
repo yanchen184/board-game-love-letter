@@ -40,6 +40,10 @@ const GameLobby = ({ playerName, onJoinGame, onLogout }) => {
         setRooms(updatedRooms);
         setLoading(false);
         setFirebaseError(null);
+      }, (error) => {
+        console.error('❌ Failed to listen to rooms:', error);
+        setFirebaseError('無法讀取房間列表，請重新整理或稍後再試。');
+        setLoading(false);
       });
     } catch (error) {
       console.error('❌ Failed to listen to rooms:', error);
@@ -121,20 +125,20 @@ const GameLobby = ({ playerName, onJoinGame, onLogout }) => {
       <LobbyHeader playerName={playerName} onLogout={handleLogout} />
       {firebaseError && <DemoModeBanner message={firebaseError} />}
       {actionError && (
-        <div className="container mx-auto px-6 pt-6">
+        <div className="container mx-auto px-4 sm:px-6 pt-6">
           <ActionError message={actionError} />
         </div>
       )}
 
-      <div className="container mx-auto px-6 py-8">
-        <div className="flex gap-8">
+      <div className="container mx-auto px-4 sm:px-6 py-8">
+        <div className="flex flex-col lg:flex-row gap-8">
           <RoomList
             rooms={rooms}
             loading={loading}
             onCreate={() => setShowCreateModal(true)}
             onJoin={handleJoinRoom}
           />
-          <div className="lobby-sidebar w-80">
+          <div className="lobby-sidebar w-full lg:w-80">
             <PlayerStats playerName={playerName} />
           </div>
         </div>

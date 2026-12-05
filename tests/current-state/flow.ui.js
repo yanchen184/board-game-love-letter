@@ -1,134 +1,41 @@
-import { expect, test as base } from '@playwright/test';
+import { expect } from '@playwright/test';
+import { readRoom, writeRoom, ownerFetch } from './owner.js';
+import { lobbySummary } from '../../src/services/onlineTable.js';
+import {
+  createRoomFromLobby, enterLobby, handCards, hand, member, newPlayer, openBoards, playToEnd,
+  readLobby, resetDatabase, test,
+} from './uiHelpers.js';
 
-const DB_URL = 'http://127.0.0.1:9672';
-const ROOMS_URL = `${DB_URL}/rooms.json?ns=demo-love-letter`;
-const OWNER = { Authorization: 'Bearer owner' };
-const LOCAL = /^(https?|wss?):\/\/127\.0\.0\.1[:/]/;
-
-const test = base.extend({
-  context: async ({ context }, use) => {
-    await blockRemote(context);
-    await use(context);
-  },
-});
-
-async function blockRemote(context) {
-  await context.route((url) => !LOCAL.test(url.href), (route) => route.abort());
-  await context.routeWebSocket((url) => !LOCAL.test(url.href), (ws) => ws.close());
-}
-
-async function readRooms() {
-  return (await fetch(ROOMS_URL, { headers: OWNER })).json();
-}
-
-async function readRoom(id) {
-  return (await fetch(`${DB_URL}/rooms/${id}.json?ns=demo-love-letter`, { headers: OWNER })).json();
-}
-
-async function enterLobby(page) {
-  await page.goto('/');
-  await page.getByTestId('guest-login-button').click();
-  await expect(page.getByRole('button', { name: '登出' })).toBeVisible();
-}
-
-const hand = (page) => page.getByRole('region', { name: '我的手牌' }).getByRole('button', { name: /^\d / });
-const handCards = (page) => page.getByRole('region', { name: '我的手牌' }).getByLabel(/^\d /);
-
-const member = (id, name, isHost) => ({ id, name, isHost, isReady: isHost, isOnline: true });
-
-/** 兩位玩家各用一個瀏覽器，開啟同一間等待中的房間 */
-async function openBoards(browser, page, change) {
-  const guestContext = await browser.newContext();
-  await blockRemote(guestContext);
-  const guestPage = await guestContext.newPage();
-  const pages = [page, guestPage];
-  const users = [];
-  for (const [i, p] of pages.entries()) {
-    await p.goto('/tests/current-state/board.html');
-    await p.waitForFunction(() => window.board);
-    users.push(await p.evaluate((name) => window.board.signIn(name), ['Host', 'Guest'][i]));
-  }
-  const [host, guest] = users.map((u) => u.uid);
-  const id = `room_${host}`;
-  await page.evaluate(([roomId, data]) => window.board.createRoom(roomId, data), [id, {
-    name: '測試房', host, hostId: host, maxPlayers: 4,
-    players: { [host]: member(host, 'Host', true), [guest]: member(guest, 'Guest', false) },
-  }]);
-  if (change) {
-    await page.evaluate(([roomId, data]) => window.board.updateRoom(roomId, data), [id, change(host, guest)]);
-  }
-  for (const p of pages) await p.evaluate((roomId) => window.board.open(roomId), id);
-  return { guestPage, guestContext };
-}
-
-/** 出牌策略：遵守伯爵夫人規則、不主動打出公主 */
-function chooseCard(values) {
-  const countess = values.indexOf(7);
-  if (countess >= 0 && (values.includes(5) || values.includes(6))) return countess;
-  if (values[0] === 8) return 1;
-  return 0;
-}
-
-/** 用畫面完成目前玩家的一個動作（抽牌或出牌） */
-async function takeTurn(page, state, uid) {
-  if (state.phase === 'draw') {
-    await page.getByRole('button', { name: '抽牌', exact: true }).click();
-    return;
-  }
-  const values = state.players[uid].hand.map((c) => c.value);
-  await expect(hand(page)).toHaveCount(values.length);
-  await hand(page).nth(chooseCard(values)).click();
-  await page.getByRole('button', { name: /^打出/ }).waitFor();
-  const targets = page.getByRole('group', { name: '選擇目標' }).getByRole('button');
-  if (await targets.count()) await targets.first().click();
-  const guesses = page.getByRole('group', { name: '猜測手牌' }).getByRole('button');
-  if (await guesses.count()) await guesses.first().click();
-  await page.getByRole('button', { name: /^打出/ }).click();
-}
-
-async function waitForChange(roomId, before) {
-  await expect.poll(async () => JSON.stringify(await readRoom(roomId)), { timeout: 10000 }).not.toBe(before);
-}
-
-test.beforeEach(async () => {
-  await fetch(ROOMS_URL, { method: 'DELETE', headers: OWNER });
-});
+test.beforeEach(resetDatabase);
 
 test('UI-1 訪客登入後進入大廳', async ({ page }, info) => {
   await enterLobby(page);
-  await page.waitForTimeout(2500);
   await page.screenshot({ path: info.outputPath('lobby.png') });
 });
 
 test('UI-2 送出創建房間後建立房間並進入等待室', async ({ page }, info) => {
-  await enterLobby(page);
-  await page.getByRole('button', { name: /創建房間/ }).first().click();
-  await page.getByPlaceholder('輸入房間名稱').fill('我的房間');
-  await page.locator('form button[type=submit]').click();
-  await expect(page.getByRole('heading', { name: '我的房間' })).toBeVisible();
+  await createRoomFromLobby(page, '我的房間');
   await page.screenshot({ path: info.outputPath('create.png') });
-  const rooms = Object.values(await readRooms());
-  expect(rooms).toHaveLength(1);
-  expect(rooms[0]).toMatchObject({ name: '我的房間', status: 'waiting' });
-  expect(rooms[0].host).toBe(rooms[0].hostId);
+  const [[roomId, summary]] = Object.entries(await readLobby());
+  expect(summary).toMatchObject({ name: '我的房間', status: 'waiting', playerCount: 1 });
+  const room = await readRoom(roomId);
+  expect(room.host).toBe(room.hostId);
+  expect(await ownerFetch(`users/${room.host}/room`)).toBe(roomId);
 });
 
 test('UI-3 點「加入遊戲」會加入房間並進入等待室', async ({ page }, info) => {
-  await fetch(ROOMS_URL, {
-    method: 'PUT',
-    headers: OWNER,
-    body: JSON.stringify({
-      r1: {
-        name: '別人的房間', host: 'x', hostId: 'x', hostName: 'X', status: 'waiting', createdAt: 1, maxPlayers: 4,
-        players: { x: member('x', 'X', true) },
-      },
-    }),
-  });
+  const room = {
+    name: '別人的房間', host: 'x', hostId: 'x', hostName: 'X', status: 'waiting', createdAt: 1, maxPlayers: 4,
+    players: { x: member('x', 'X', true) },
+  };
+  await writeRoom('room_r1', room);
+  await ownerFetch('lobby/room_r1', { method: 'PUT', body: lobbySummary(room) });
   await enterLobby(page);
   await page.getByRole('button', { name: '加入遊戲' }).click();
   await expect(page.getByRole('button', { name: '準備', exact: true })).toBeVisible();
   await page.screenshot({ path: info.outputPath('join.png') });
-  expect(Object.keys((await readRooms()).r1.players)).toHaveLength(2);
+  expect(Object.keys((await readRoom('room_r1')).players)).toHaveLength(2);
+  expect((await readLobby()).room_r1.playerCount).toBe(2);
 });
 
 test('UI-4 準備後開始遊戲，兩位玩家都看到牌桌與手牌', async ({ page, browser }, info) => {
@@ -147,7 +54,9 @@ test('UI-4 準備後開始遊戲，兩位玩家都看到牌桌與手牌', async 
 });
 
 test('UI-5 對手的存活狀態依 isAlive 顯示', async ({ page, browser }, info) => {
-  const seat = (id, name, rest) => ({ id, name, isProtected: false, score: 2, ...rest });
+  const seat = (id, name, rest) => ({
+    id, name, isProtected: false, score: 2, hand: [], discardPile: [], ...rest,
+  });
   const { guestPage, guestContext } = await openBoards(browser, page, (host, guest) => ({
     status: 'playing',
     gameState: {
@@ -167,10 +76,10 @@ test('UI-5 對手的存活狀態依 isAlive 顯示', async ({ page, browser }, i
 
 test('UI-6 衛兵出牌：選目標、猜牌後淘汰對手', async ({ page, browser }, info) => {
   const seat = (id, name, cards) => ({
-    id, name, isAlive: true, isProtected: false, score: 0,
+    id, name, isAlive: true, isProtected: false, score: 0, discardPile: [],
     hand: cards.map(([value, cardName]) => ({ value, name: cardName })),
   });
-  const { guestContext } = await openBoards(browser, page, (host, guest) => ({
+  const { roomId, guestContext } = await openBoards(browser, page, (host, guest) => ({
     status: 'playing',
     gameState: {
       players: { [host]: seat(host, 'Host', [[1, '衛兵'], [4, '侍女']]), [guest]: seat(guest, 'Guest', [[3, '男爵']]) },
@@ -187,7 +96,7 @@ test('UI-6 衛兵出牌：選目標、猜牌後淘汰對手', async ({ page, bro
   await play.click();
   await expect(page.getByText('猜中 男爵').first()).toBeVisible();
   await page.screenshot({ path: info.outputPath('guard.png') });
-  const { gameState } = Object.values(await readRooms())[0];
+  const { gameState } = await readRoom(roomId);
   expect(gameState.round).toBe(2);
   expect(Object.values(gameState.players).find((p) => p.name === 'Host').score).toBe(1);
   await guestContext.close();
@@ -196,37 +105,22 @@ test('UI-6 衛兵出牌：選目標、猜牌後淘汰對手', async ({ page, bro
 test('UI-7 兩位玩家從大廳建房、加入、開局，打到整場結算', async ({ page, browser }, info) => {
   test.setTimeout(900000);
   const errors = [];
-  const guestContext = await browser.newContext();
-  await blockRemote(guestContext);
-  const guestPage = await guestContext.newPage();
+  const guest = await newPlayer(browser);
+  const guestPage = guest.page;
   for (const p of [page, guestPage]) p.on('pageerror', (error) => errors.push(error.message));
 
-  await enterLobby(page);
-  await page.getByRole('button', { name: /創建房間/ }).first().click();
-  await page.getByPlaceholder('輸入房間名稱').fill('決戰');
-  await page.locator('form button[type=submit]').click();
-  await expect(page.getByRole('heading', { name: '決戰' })).toBeVisible();
+  await createRoomFromLobby(page, '決戰');
   await enterLobby(guestPage);
   await guestPage.getByRole('button', { name: '加入遊戲' }).click();
   await guestPage.getByRole('button', { name: '準備', exact: true }).click();
   await page.getByRole('button', { name: '開始遊戲' }).click();
 
-  const [roomId, created] = Object.entries(await readRooms())[0];
-  const guestUid = Object.keys(created.players).find((uid) => uid !== created.host);
-  const pageOf = { [created.host]: page, [guestUid]: guestPage };
+  const [roomId] = Object.keys(await readLobby());
   await expect.poll(async () => (await readRoom(roomId)).status).toBe('playing');
+  const created = await readRoom(roomId);
+  const guestUid = Object.keys(created.players).find((uid) => uid !== created.host);
+  const finished = await playToEnd(roomId, { [created.host]: page, [guestUid]: guestPage });
 
-  let actions = 0;
-  for (let room = await readRoom(roomId); room.status === 'playing'; room = await readRoom(roomId)) {
-    const state = room.gameState;
-    const uid = state.currentPlayerIds[state.currentPlayerIndex];
-    await takeTurn(pageOf[uid], state, uid);
-    await waitForChange(roomId, JSON.stringify(room));
-    actions += 1;
-    expect(actions).toBeLessThan(1000);
-  }
-
-  const finished = await readRoom(roomId);
   expect(finished.status).toBe('finished');
   expect(finished.gameState.players[finished.gameState.winner].score).toBe(7);
   for (const p of [page, guestPage]) {
@@ -240,5 +134,6 @@ test('UI-7 兩位玩家從大廳建房、加入、開局，打到整場結算', 
     await expect(p.getByRole('button', { name: '登出' })).toBeVisible();
   }
   expect(await readRoom(roomId)).toBeNull();
-  await guestContext.close();
+  expect(await readLobby()).toEqual({});
+  await guest.context.close();
 });

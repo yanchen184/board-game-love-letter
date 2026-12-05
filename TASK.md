@@ -293,8 +293,9 @@
 - [x] 大廳不能建立或加入房間（UI-2、UI-3、ROOM-4、ROOM-5）— 2026-12-05 修復
 - [x] 開始遊戲後牌桌空白（UI-4）— 2026-12-05 修復
 - [x] 第一次出牌就失敗，牌堆抽完也不會結束一輪（PLAY-8～18、ROOM-6、ROOM-7）— 2026-12-05 修復
-- [ ] 任何登入者都能看到手牌（含牧師的 `peek`）、修改或刪除房間（SEC-2、SEC-3）
-- [ ] 線上對戰（`src/services/online*.js`）與 `src/game/` 仍是兩套規則；`src/game/` 的 ENG-4～10 缺口未修
+- [x] 任何登入者都能看到手牌（含牧師的 `peek`）、修改或刪除房間（SEC-2、SEC-3）— 2026-12-05 修復
+- [x] `src/game/` 的 ENG-4、5、6、7、10 — 2026-12-05 修復；ENG-8（完全同分）、ENG-9（兩人局移除張數）規則不明，未改
+- [ ] 線上對戰（`src/services/online*.js`）與 `src/game/` 仍是兩套規則
 - [x] 修正 `npm run lint` 的參數，以及 `npm test` 誤收的測試檔 — 2026-12-05 修復
 - [ ] 創建房間視窗的「私人房間」選項沒有作用
 - [ ] 根目錄 `playwright.config.js` 仍連正式 Firebase
@@ -305,6 +306,14 @@
   - ✓ 線上規則移到 `src/services/onlineRound.js`、`src/services/onlinePlay.js`，依 AEG 2012 版
   - ✓ 牌桌拆成 `GameTable`、`PlayControls`、`WaitingRoom`、`GameOver`；大廳拆出 `LobbyHeader`、`RoomList`、`DemoModeBanner`
   - ✓ 新增單元測試 35 個、元件測試 10 個；emulator 服務測試 42/42、畫面測試 7/7（UI-7 從大廳打到整場結算）
+
+## 🔐 手牌外洩、非成員改房與引擎缺口
+
+- [x] **修復手牌與牧師 peek 外洩、非成員可改房；修正 ENG-4～10 有依據者；實測 3–4 人、手機、斷線重連** (Added 2026-12-05, Completed 2026-12-05)
+  - ✓ 牌局拆成 `games/{roomId}/public`、`hands/{uid}`、`secret`；所有寫入改走 Cloud Functions（`functions/`），規則只允許讀自己的手牌
+  - ✓ emulator 服務測試 45/45（含 SEC-1～6 負向情境）；畫面測試 UI-8～11（三人、四人、手機 390×844、斷線重連）
+  - ✓ 引擎修 ENG-4/5/6/7/10；ENG-8、ENG-9 規則不明，列於 `openspec/baseline-report.md`
+  - 未部署規則與 Functions（部署 Functions 需 Blaze 方案）
 
 ---
 

@@ -191,7 +191,7 @@
 | 新一輪先手 | PLAY-17 | `tests/current-state/play.check.js` | 新一輪由上一輪勝者先手 | 通過 |
 | 最後一次出牌 | PLAY-18 | `tests/current-state/play.check.js` | 結束遊戲的最後一次出牌會寫入牌局 | 通過 |
 
-- 出牌順序依玩家 id 排列，不依加入順序；id 由 Firebase 隨機產生，所以先手不一定是房主。
+- 出牌順序依加入房間的時間（`startGameData`），第一局由最早加入者（房主）先手。
 - PLAY-1、8、16 從正常開局測試，其餘測試直接寫入指定牌局。
-- 測試直接呼叫服務，不經過畫面。牧師在 `src/__tests__/onlinePlay.test.js` 有單元測試。
-- 牧師看到的牌寫在 `players/{id}/peek`，任何登入者都讀得到（見 SEC-2）。
+- 測試經 `GameRoomService` 呼叫 functions emulator，不經過畫面。牧師在 `src/__tests__/onlinePlay.test.js` 有單元測試。
+- 牧師看到的牌寫在 `games/{id}/hands/{uid}/peek`，只有出牌者讀得到（見 SEC-3）。

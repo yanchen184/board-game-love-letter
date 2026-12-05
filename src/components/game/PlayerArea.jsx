@@ -56,6 +56,7 @@ const PlayerArea = ({ player, position, isCurrentPlayer, onSelect }) => {
             <p className="text-xs text-primary-200">
               {isCurrentPlayer ? '當前回合' : '等待中'}
             </p>
+            {player.isOnline === false && <p className="text-xs text-red-400">離線</p>}
           </div>
         </div>
 
@@ -111,6 +112,7 @@ PlayerArea.propTypes = {
     cards: PropTypes.array,
     tokens: PropTypes.number,
     isActive: PropTypes.bool,
+    isOnline: PropTypes.bool,
     discardPile: PropTypes.arrayOf(PropTypes.shape({ name: PropTypes.string })),
   }).isRequired,
   position: PropTypes.oneOf(['top', 'left', 'right']),
