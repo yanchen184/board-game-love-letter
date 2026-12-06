@@ -6,7 +6,7 @@
 import { CARD_DATA, CARD_TYPES } from '../game/constants';
 import {
   addLog, advanceTurn, alivePlayerIds, currentPlayerId, eliminate, endTurn,
-  finishRound, normalizeState,
+  finishRound, normalizeState, showdownWinners,
 } from './onlineRound';
 
 function assertTurn(state, playerId, phase) {
@@ -32,6 +32,7 @@ export function validTargets(state, playerId, cardValue) {
 export function applyDraw(gameState, playerId) {
   const state = normalizeState(gameState);
   assertTurn(state, playerId, 'draw');
+  if (state.deck.length === 0) throw new Error('牌堆已空');
   const player = state.players[playerId];
   // Reason: 侍女保護持續到自己的下一回合開始
   player.isProtected = false;
@@ -165,6 +166,10 @@ export function applyLeave(gameState, playerId, random = Math.random) {
     return { state, gameOver: true };
   }
   if (alive.length <= 1) return { state, gameOver: finishRound(state, alive, random) };
+  // Reason: 牌堆已空時輪到者一離座，本輪就沒有人能再抽牌，照牌堆抽完的規則比牌
+  if (wasCurrent && state.deck.length === 0) {
+    return { state, gameOver: finishRound(state, showdownWinners(state), random) };
+  }
   if (wasCurrent) {
     // Reason: 移除後 currentPlayerIndex 指向原本的下一位，先退一格再交給 advanceTurn
     state.currentPlayerIndex = (state.currentPlayerIndex - 1 + state.currentPlayerIds.length)

@@ -102,6 +102,42 @@ test('UI-6 衛兵出牌：選目標、猜牌後淘汰對手', async ({ page, bro
   await guestContext.close();
 });
 
+test('UI-12 牧師看牌只顯示給出牌者，到自己下一回合抽牌時消失', async ({ page, browser }, info) => {
+  const card = ([value, name]) => ({ value, name });
+  const seat = (id, name, cards) => ({
+    id, name, isAlive: true, isProtected: false, score: 0, discardPile: [], hand: cards.map(card),
+  });
+  const { roomId, guestPage, guestContext } = await openBoards(browser, page, (host, guest) => ({
+    status: 'playing',
+    gameState: {
+      players: { [host]: seat(host, 'Host', [[2, '牧師'], [3, '男爵']]), [guest]: seat(guest, 'Guest', [[6, '國王']]) },
+      deck: [[1, '衛兵'], [4, '侍女']].map(card),
+      currentPlayerIds: [host, guest], currentPlayerIndex: 0, round: 1, phase: 'play',
+    },
+  }));
+  await hand(page).first().click();
+  await page.getByRole('group', { name: '選擇目標' }).getByRole('button', { name: 'Guest' }).click();
+  await page.getByRole('button', { name: '打出牧師' }).click();
+
+  const peek = page.getByText('你看到 Guest 的手牌：國王');
+  await expect(peek).toBeVisible();
+  await expect(guestPage.getByText('Host 查看了 Guest 的手牌').first()).toBeVisible();
+  await expect(guestPage.getByText(/你看到/)).toHaveCount(0);
+  await page.screenshot({ path: info.outputPath('priest-viewer.png') });
+  await guestPage.screenshot({ path: info.outputPath('priest-target.png') });
+
+  await guestPage.getByRole('button', { name: '抽牌', exact: true }).click();
+  await guestPage.getByRole('region', { name: '我的手牌' }).getByRole('button', { name: /^4 / }).click();
+  await guestPage.getByRole('button', { name: '打出侍女' }).click();
+  await expect(peek).toBeVisible();
+  await page.getByRole('button', { name: '抽牌', exact: true }).click();
+  await expect(handCards(page)).toHaveCount(2);
+  await expect(page.getByText(/你看到/)).toHaveCount(0);
+  const { gameState } = await readRoom(roomId);
+  expect(Object.values(gameState.players).every((p) => !p.peek)).toBe(true);
+  await guestContext.close();
+});
+
 test('UI-7 兩位玩家從大廳建房、加入、開局，打到整場結算', async ({ page, browser }, info) => {
   test.setTimeout(900000);
   const errors = [];

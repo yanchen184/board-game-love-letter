@@ -184,4 +184,19 @@ describe('online-play 規則回歸', () => {
     expect(values(state.players[a.uid].hand)).toEqual([2]);
     expect(state.players[b.uid].isAlive).toBe(false);
   });
+
+  it('PLAY-19 輪到者抽完最後一張後離座，剩下的人直接比牌', async () => {
+    await table({ hands: [[1, 2], [3], [5]], deck: [] });
+    await a.room.leaveRoom();
+    const state = await readState(b);
+    expect(state.players[c.uid].score).toBe(1);
+    expect(state.round).toBe(2);
+    expect(Object.values(state.players).every((p) => p.hand.every(Boolean))).toBe(true);
+  });
+
+  it('PLAY-20 牌堆空了時不能抽牌', async () => {
+    await table({ hands: [[1], [3], [5]], deck: [], phase: 'draw' });
+    await expect(a.room.drawCard()).rejects.toThrow('牌堆已空');
+    expect((await player(a)).hand).toHaveLength(1);
+  });
 });

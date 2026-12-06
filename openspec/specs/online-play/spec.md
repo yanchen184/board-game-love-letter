@@ -168,6 +168,44 @@
 - **WHEN** 玩家用衛兵淘汰對手並贏得遊戲
 - **THEN** 勝者剩 1 張手牌，對手標為淘汰，房間已結束
 
+### Requirement: 牌堆已空時離座
+
+牌堆已空時輪到者離座，系統 SHALL 依牌堆抽完的規則讓剩下的存活者比牌結算本輪；牌堆已空時 SHALL 拒絕抽牌。
+
+#### Scenario: 抽完最後一張後離座（PLAY-19）
+
+- **WHEN** 三人局輪到者抽完最後一張牌後離開房間
+- **THEN** 剩下兩人比手牌，較大者得 1 枚代幣並開始第 2 輪，沒有人手上出現空牌
+
+#### Scenario: 空牌堆抽牌（PLAY-20）
+
+- **WHEN** 牌堆已空時輪到者送出抽牌
+- **THEN** 回傳「牌堆已空」，手牌不變
+
+### Requirement: 同時送出操作
+
+同一房間同時送出的操作 SHALL 依序在交易內結算，每個操作都以前一個操作的結果驗證。
+
+#### Scenario: 搶最後一個座位（CONC-1）
+
+- **WHEN** 兩位玩家同時加入只剩一個座位的房間
+- **THEN** 一人加入，另一人收到「房間已滿」，房間共 2 人
+
+#### Scenario: 重複出牌（CONC-2）
+
+- **WHEN** 輪到的玩家同時送出兩次出牌
+- **THEN** 只有一次成功，手牌剩 1 張、棄牌多 1 張，輪到下一位
+
+#### Scenario: 重複抽牌（CONC-3）
+
+- **WHEN** 輪到的玩家同時送出兩次抽牌
+- **THEN** 只有一次成功，手牌 2 張，牌堆少 1 張
+
+#### Scenario: 開局與離開同時發生（CONC-4）
+
+- **WHEN** 房主開局的同時另一位玩家離開
+- **THEN** 房間成員與牌局出牌順序一致，離開者不在牌局中
+
 ## Evidence and limits
 
 | 需求 | 條件 | 測試檔 | 測試名稱 | 狀態 |
@@ -190,8 +228,16 @@
 | 兩人局移除牌 | PLAY-16 | `tests/current-state/play.check.js` | 兩人局移除 1 張面朝下與 3 張面朝上 | 通過 |
 | 新一輪先手 | PLAY-17 | `tests/current-state/play.check.js` | 新一輪由上一輪勝者先手 | 通過 |
 | 最後一次出牌 | PLAY-18 | `tests/current-state/play.check.js` | 結束遊戲的最後一次出牌會寫入牌局 | 通過 |
+| 牌堆已空時離座 | PLAY-19 | `tests/current-state/play.check.js` | 輪到者抽完最後一張後離座，剩下的人直接比牌 | 通過 |
+| 牌堆已空時離座 | PLAY-20 | `tests/current-state/play.check.js` | 牌堆空了時不能抽牌 | 通過 |
+| 同時送出操作 | CONC-1 | `tests/current-state/concurrency.check.js` | 兩人同時搶最後一個座位，只有一人加入 | 通過 |
+| 同時送出操作 | CONC-2 | `tests/current-state/concurrency.check.js` | 同一位玩家同時送出兩次出牌，只結算一次 | 通過 |
+| 同時送出操作 | CONC-3 | `tests/current-state/concurrency.check.js` | 同時送出兩次抽牌，只抽一張 | 通過 |
+| 同時送出操作 | CONC-4 | `tests/current-state/concurrency.check.js` | 房主開局與玩家離開同時發生，房間與牌局的玩家一致 | 通過 |
 
 - 出牌順序依加入房間的時間（`startGameData`），第一局由最早加入者（房主）先手。
 - PLAY-1、8、16 從正常開局測試，其餘測試直接寫入指定牌局。
 - 測試經 `GameRoomService` 呼叫 functions emulator，不經過畫面。牧師在 `src/__tests__/onlinePlay.test.js` 有單元測試。
-- 牧師看到的牌寫在 `games/{id}/hands/{uid}/peek`，只有出牌者讀得到（見 SEC-3）。
+- 牧師看到的牌寫在 `games/{id}/hands/{uid}/peek`，只有出牌者讀得到（見 SEC-3），畫面見 UI-12。
+- CONC 測試以 `Promise.allSettled` 從同一個 Node 程序送出，Functions emulator 的請求順序不保證與真實多地連線相同。
+- 三人以上的局有人離座後，勝利所需代幣依剩下人數重算（例如 3 人變 2 人時由 5 枚變 7 枚）；規則書沒有規定中途離座，未改。

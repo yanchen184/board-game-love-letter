@@ -42,6 +42,11 @@ describe('applyDraw', () => {
     expect(() => applyDraw({ ...state, phase: 'play' }, 'a')).toThrow('當前無法抽牌');
     expect(() => applyDraw({ ...state, phase: 'end' }, 'a')).toThrow('遊戲已結束');
   });
+
+  it('牌堆空了時拒絕抽牌', () => {
+    const state = table([seat('a', [3]), seat('b', [2])], { phase: 'draw', deck: [] });
+    expect(() => applyDraw(state, 'a')).toThrow('牌堆已空');
+  });
 });
 
 describe('applyPlay 驗證', () => {
@@ -139,5 +144,19 @@ describe('applyLeave', () => {
   it('不在牌局中的玩家離座不改變牌局', () => {
     const { gameOver } = applyLeave(table([seat('a'), seat('b')]), 'x');
     expect(gameOver).toBe(false);
+  });
+
+  it('牌堆已空時輪到者離座，剩下的人比牌結算本輪', () => {
+    const before = table([seat('a', [1, 2]), seat('b', [3]), seat('c', [5])], { deck: [] });
+    const { state, gameOver } = applyLeave(before, 'a', fixed);
+    expect(gameOver).toBe(false);
+    expect(state.players.c.score).toBe(1);
+    expect(state.round).toBe(2);
+  });
+
+  it('牌堆已空時非輪到者離座，輪到者照常出牌', () => {
+    const before = table([seat('a', [1, 2]), seat('b', [3]), seat('c', [5])], { deck: [] });
+    const { state } = applyLeave(before, 'b', fixed);
+    expect([state.round, state.phase, state.currentPlayerIds[state.currentPlayerIndex]]).toEqual([1, 'play', 'a']);
   });
 });
