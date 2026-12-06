@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import PropTypes from 'prop-types';
 import { AnimatePresence } from 'framer-motion';
 import gsap from 'gsap';
@@ -19,6 +19,7 @@ const GameLobby = ({ playerName, onJoinGame, onLogout }) => {
   const [currentUser, setCurrentUser] = useState(null);
   const [firebaseError, setFirebaseError] = useState(null);
   const [actionError, setActionError] = useState(null);
+  const rootRef = useRef(null);
 
   useEffect(() => {
     // 獲取當前用戶
@@ -51,30 +52,32 @@ const GameLobby = ({ playerName, onJoinGame, onLogout }) => {
       setLoading(false);
     }
 
-    // 大廳進入動畫
-    const tl = gsap.timeline();
-    tl.from('.lobby-header', {
-      y: -100,
-      opacity: 0,
-      duration: 0.8,
-      ease: 'power3.out',
-    })
-    .from('.room-card', {
-      scale: 0,
-      opacity: 0,
-      duration: 0.5,
-      stagger: 0.1,
-      ease: 'back.out(1.7)',
-    }, '-=0.4')
-    .from('.lobby-sidebar', {
-      x: 100,
-      opacity: 0,
-      duration: 0.6,
-      ease: 'power3.out',
-    }, '-=0.3');
+    // 大廳進入動畫：選擇器限定在本元件內，卸載時 revert 還原樣式
+    const animation = gsap.context(() => {
+      gsap.timeline()
+        .from('.lobby-header', {
+          y: -100,
+          opacity: 0,
+          duration: 0.8,
+          ease: 'power3.out',
+        })
+        .from('.room-card', {
+          scale: 0,
+          opacity: 0,
+          duration: 0.5,
+          stagger: 0.1,
+          ease: 'back.out(1.7)',
+        }, '-=0.4')
+        .from('.lobby-sidebar', {
+          x: 100,
+          opacity: 0,
+          duration: 0.6,
+          ease: 'power3.out',
+        }, '-=0.3');
+    }, rootRef);
 
-    // 清理函數
     return () => {
+      animation.revert();
       if (unsubscribe) unsubscribe();
     };
   }, []);
@@ -116,13 +119,13 @@ const GameLobby = ({ playerName, onJoinGame, onLogout }) => {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-royal-cream to-parchment">
+    <div ref={rootRef} className="min-h-screen bg-gradient-to-br from-royal-cream to-parchment">
       <div className="fixed inset-0 pointer-events-none">
         <div className="absolute top-20 left-10 w-64 h-64 bg-primary-200 rounded-full filter blur-3xl opacity-20 animate-float" />
         <div className="absolute bottom-20 right-10 w-96 h-96 bg-royal-purple rounded-full filter blur-3xl opacity-20 animate-float" style={{ animationDelay: '2s' }} />
       </div>
 
-      <LobbyHeader playerName={playerName} onLogout={handleLogout} />
+      <LobbyHeader playerName={playerName} isLobbyAccount={authService.isLobbyUser()} onLogout={handleLogout} />
       {firebaseError && <DemoModeBanner message={firebaseError} />}
       {actionError && (
         <div className="container mx-auto px-4 sm:px-6 pt-6">

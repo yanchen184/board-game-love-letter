@@ -1,0 +1,110 @@
+{
+  "run": "mxc7iw5j",
+  "accounts": {
+    "ming": {
+      "name": "大廳阿明",
+      "email": "ming-mxc7iw5j@example.test"
+    },
+    "hua": {
+      "name": "大廳小花",
+      "email": "hua-mxc7iw5j@example.test"
+    },
+    "mallory": {
+      "name": "大廳試錯",
+      "email": "mallory-mxc7iw5j@example.test"
+    }
+  },
+  "uids": {
+    "ming": "lobby-eda3fd96-3f86-4721-873d-681684bd0000",
+    "hua": "lobby-b39eb577-f171-49fa-a45d-4f87b383a396",
+    "mallory": "lobby-91cbbb26-c6c2-4478-a66d-e64998e00ff1"
+  },
+  "checks": {
+    "outOfTurnDraw": {
+      "uid": "lobby-b39eb577-f171-49fa-a45d-4f87b383a396",
+      "status": 400,
+      "error": {
+        "message": "不是你的回合",
+        "status": "FAILED_PRECONDITION"
+      }
+    },
+    "game": {
+      "winner": "訪客_9465",
+      "scores": {
+        "大廳小花": 4,
+        "大廳阿明": 4,
+        "訪客_9465": 5
+      }
+    },
+    "access": {
+      "readOwnHand": {
+        "status": 200,
+        "error": null
+      },
+      "readMemberPublic": {
+        "status": 200,
+        "error": null
+      },
+      "readOtherHand": {
+        "status": 401,
+        "error": "Permission denied"
+      },
+      "readSecret": {
+        "status": 401,
+        "error": "Permission denied"
+      },
+      "readPublicSignedOut": {
+        "status": 401,
+        "error": "Permission denied"
+      },
+      "writeStatus": {
+        "status": 401,
+        "error": "Permission denied"
+      },
+      "writeOwnName": {
+        "status": 401,
+        "error": "Permission denied"
+      },
+      "writeLobby": {
+        "status": 401,
+        "error": "Permission denied"
+      },
+      "drawSignedOut": {
+        "message": "請先登入",
+        "status": "UNAUTHENTICATED"
+      }
+    },
+    "wrongTickets": [
+      {
+        "case": "09-wrong-ticket-audience",
+        "shown": "票證不是給這款遊戲的"
+      },
+      {
+        "case": "10-wrong-ticket-forged",
+        "shown": "票證簽章無效"
+      },
+      {
+        "case": "11-wrong-ticket-garbage",
+        "shown": "票證格式錯誤"
+      }
+    ],
+    "relogin": {
+      "uid": "lobby-eda3fd96-3f86-4721-873d-681684bd0000",
+      "sameAsBefore": true
+    },
+    "nameForcing": [
+      {
+        "uid": "lobby-91cbbb26-c6c2-4478-a66d-e64998e00ff1",
+        "sent": "冒名者",
+        "stored": "大廳試錯"
+      },
+      {
+        "uid": "lobby-b39eb577-f171-49fa-a45d-4f87b383a396",
+        "sent": "冒名者二號",
+        "stored": "大廳小花"
+      }
+    ]
+  },
+  "roomId": "room_1796583678860_ghgl6d51k",
+  "pageErrors": []
+}

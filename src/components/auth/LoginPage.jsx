@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import gsap from 'gsap';
 import authService from '../../services/AuthService';
+import LobbyAccountPanel from './LobbyAccountPanel';
 
 const LoginPage = ({ onLogin }) => {
   const [isLogin, setIsLogin] = useState(true);
@@ -141,7 +142,9 @@ const LoginPage = ({ onLogin }) => {
             </motion.div>
           )}
 
-          {/* 訪客快速登入 - 最顯眼的按鈕 */}
+          <LobbyAccountPanel onLogin={onLogin} disabled={loading} />
+
+          {/* 訪客快速登入 */}
           <motion.button
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}

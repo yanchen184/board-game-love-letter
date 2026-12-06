@@ -3,13 +3,16 @@
  * Handles Firebase Authentication operations
  */
 
-import { auth } from '../config/firebase';
+import { auth, functions } from '../config/firebase';
 import {
   signInAnonymously,
+  signInWithCustomToken,
   signOut,
   onAuthStateChanged,
   updateProfile
 } from 'firebase/auth';
+import { httpsCallable } from 'firebase/functions';
+import { isLobbyUid, lobbyLogout, lobbyTicket } from './lobby';
 
 class AuthService {
   constructor() {
@@ -46,10 +49,29 @@ class AuthService {
   }
 
   /**
-   * 登出
+   * 用遊戲王大廳帳號登入：向大廳要票證 → 伺服器驗票換自訂 token → 登入 Firebase
+   * uid 為 lobby-<大廳帳號 id>，換電腦或登出再登入都是同一個身分
+   */
+  async signInWithLobby() {
+    const ticket = await lobbyTicket();
+    const { data } = await httpsCallable(functions, 'lobbyLogin')({ ticket });
+    const { user } = await signInWithCustomToken(auth, data.token);
+    this.currentUser = { uid: user.uid, displayName: data.name, isAnonymous: false };
+    return this.currentUser;
+  }
+
+  isLobbyUser() {
+    return isLobbyUid(auth.currentUser?.uid);
+  }
+
+  /**
+   * 登出；大廳帳號同時登出大廳，避免回到登入頁又被自動帶回同一個帳號
    */
   async signOut() {
     try {
+      if (this.isLobbyUser()) {
+        await lobbyLogout().catch((error) => console.warn('大廳登出失敗', error));
+      }
       await signOut(auth);
       this.currentUser = null;
       console.log('✅ Sign out successful');

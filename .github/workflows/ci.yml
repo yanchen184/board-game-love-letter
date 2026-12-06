@@ -35,7 +35,9 @@ jobs:
         run: npm run lint
 
       - name: Unit tests
-        run: npx vitest run
+        run: |
+          npx vitest run
+          npm --prefix functions test
 
       - name: Build
         run: |
