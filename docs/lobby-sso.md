@@ -29,9 +29,29 @@
 
 | 做法 | 需要 | 說明 |
 |---|---|---|
-| GitHub Actions（ubuntu） | 對 game-lobby 的讀取權限（deploy key 或 token） | 在 runner checkout game-lobby，`wrangler dev` 起 Worker，再跑 `tests/lobby/roundtrip.ui.js`，大廳網址改成 Worker 的 localhost。建議優先 |
-| Mac | 尊上的 Mac | 同一套指令在 Mac 上跑 |
+| GitHub Actions（ubuntu） | 對 game-lobby 的讀取權限（deploy key） | 已實作：`.github/workflows/lobby-roundtrip.yml`。卡在 secret，見下節 |
+| Mac | 尊上的 Mac | 同一套指令在 Mac 上跑（見「執行」） |
 | 本機 WSL／Docker | Windows HCS 正常 | 目前本機 HCS 無法使用 |
+
+## CI 真實大廳 round-trip
+
+```
+runner ─checkout→ love-letter + game-lobby@<SHA>(.lobby) ─wrangler dev --local→ localhost:8797
+       ─Firebase 模擬器(demo-love-letter) + Vite 5298 + Playwright Chromium→ roundtrip.ui.js
+```
+
+| 項目 | 內容 |
+|---|---|
+| 大廳來源 | `yanchen184/game-lobby@5d959d6822ca8355b05088b3e98921592ccdd600`（`feat/lobby`），`workflow_dispatch` 可用 `lobby_ref` 換 SHA；checkout 後比對 `git rev-parse HEAD`，不符就失敗，來源寫進 step summary 與 `roundtrip.json` 的 `lobby.source` |
+| 啟動 | `tests/lobby/realLobby.mjs`：`wrangler dev --local --ip localhost --port 8797 --infer-origin-from-routes=false --upstream-protocol http --persist-to $LOBBY_STATE`。`--local` 不用 Cloudflare 帳號；關掉 route 推導，Worker 才以 `http://localhost:8797` 當票證 `iss` |
+| 隔離資料 | Durable Object 資料在 `RUNNER_TEMP/lobby-state`，啟動前清空；Firebase 全在模擬器；帳號是每次新註冊的 `*@example.test` |
+| 憑證 | game-lobby checkout 用 `persist-credentials: false`；workflow `permissions: contents: read` |
+| 額外檢查 | 票證 header `alg` 為 ES256、`iss` 等於大廳網址、`aud` 為 `love-letter`；d01 截圖改查 wrangler 的 AccountStore SQLite |
+| 依賴 | Node 22（wrangler 4.171.0 要求 ≥22.12）、Java 21（Firebase 模擬器）、`npm ci` 三份 lockfile（含 workerd）、Playwright Chromium |
+| 資源 | ubuntu-latest，timeout 30 分；本機測試大廳模式約 2.1 分 |
+| 產出 | artifact `lobby-roundtrip-real`（`docs/screenshots/lobby-sso-real/` 與 Playwright results，保留 14 天） |
+
+**阻礙：** game-lobby 與 board-game-love-letter 都是 private repo，runner 讀 game-lobby 需要唯讀 deploy key。目前 love-letter 沒有 `GAME_LOBBY_DEPLOY_KEY` secret，job 會輸出 notice 並跳過，**真實大廳模式尚未跑過**。建立 deploy key 與 secret 需尊上同意。
 
 ## 正式部署缺口
 
@@ -45,7 +65,7 @@
 6. **大廳 `src/games.json`**：`love-letter` 已存在，`/api/ticket?aud=love-letter` 會簽票；仍是 `status: preparing`、沒有 `url`，要改成上線狀態並填網址（這是大廳 repo 的改動，本次沒動）。
 7. **其他**
    - 過期、未來時間等票證只有單元測試（`functions/test/lobbyLogin.test.js`）。
-   - `npm run test:lobby` 需要 game-lobby 的 `public/`，不在 CI。
+   - 測試大廳模式需要 game-lobby 的 `public/`，不在 CI；真實大廳模式在 CI，但缺 secret 會跳過。
    - 正式大廳的票證不帶 `email_verified`，大廳帳號在 Auth 不會有 email。
 
 ## 順手修掉的問題
@@ -64,11 +84,17 @@ $env:LOBBY_PUBLIC = 'C:/Users/user/workspace/game-lobby/public'
 npm run test:lobby
 ```
 
-本次結果：`npm run test:lobby` 1 passed（2.2m）；vitest 370 passed；functions 26 passed；lint、build 通過。
+真實大廳模式（需 game-lobby checkout 且已 `npm ci`，`functions/.env.local` 為 `LOBBY_ORIGIN=http://localhost:8797`）：
+
+```bash
+LOBBY_MODE=real LOBBY_DIR=/path/to/game-lobby npm run test:lobby
+```
+
+本次結果：測試大廳模式 `npm run test:lobby` 1 passed（2.1m）；vitest 370 passed；functions 26 passed；lint 通過；真實大廳模式未跑。
 
 ## 截圖
 
-位置：`docs/screenshots/lobby-sso/`，數據在 `roundtrip.json`（run `mxc7iw5j`）。
+位置：`docs/screenshots/lobby-sso/`，數據在 `roundtrip.json`（run `mxc88ooa`）。真實大廳模式的截圖寫到 `docs/screenshots/lobby-sso-real/`（CI artifact），尚無。
 
 | 檔名 | 內容 |
 |---|---|

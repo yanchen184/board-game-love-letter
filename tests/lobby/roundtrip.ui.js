@@ -1,28 +1,46 @@
 /**
- * 大廳帳號端對端實測：測試大廳（tests/lobby/fakeLobby.mjs）＋ Firebase 模擬器＋真實畫面。
- * 截圖與 roundtrip.json 寫到 docs/screenshots/lobby-sso/。
+ * 大廳帳號端對端實測：大廳（測試大廳或 game-lobby 本身的 Worker，見 lobbyTarget.js）＋ Firebase 模擬器＋真實畫面。
+ * 截圖與 roundtrip.json 寫到 SCREENSHOT_DIR。
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { expect, test } from '@playwright/test';
 import { NAMESPACE, readRoom } from '../current-state/owner.js';
 import { playToEnd, readLobby, resetDatabase } from '../current-state/uiHelpers.js';
-import { LOBBY_DB } from './playwright.config.js';
+import { FAKE_LOBBY_DB, LOBBY_MODE, LOBBY_ORIGIN, SCREENSHOT_DIR, findLobbySqliteFiles } from './lobbyTarget.js';
 
-const LOBBY = 'http://localhost:8797';
+const LOBBY = LOBBY_ORIGIN;
 const GAME = 'http://localhost:5298';
 const RTDB = 'http://127.0.0.1:9672';
 const FUNCTIONS = 'http://127.0.0.1:9675/demo-love-letter/us-central1';
 const AUTH = 'http://127.0.0.1:9671';
 const TICKET_URL = `${LOBBY}/api/ticket?aud=love-letter`;
-const OUT = 'docs/screenshots/lobby-sso';
+const OUT = SCREENSHOT_DIR;
 const RUN = Date.now().toString(36);
 const PASSWORD = 'love-letter-2026';
-/** 只放行本機：遊戲（localhost:5298）、測試大廳（localhost:8797）與模擬器（127.0.0.1） */
+/** 只放行本機：遊戲（localhost:5298）、大廳（localhost:8797）與模擬器（127.0.0.1） */
 const LOCAL = /^(https?|wss?):\/\/(127\.0\.0\.1|localhost)[:/]/;
+const LOBBY_LABEL = LOBBY_MODE === 'real' ? 'game-lobby Worker（wrangler dev）' : '測試大廳';
 
 const account = (name, tag) => ({ name, email: `${tag}-${RUN}@example.test` });
-const evidence = { run: RUN, accounts: {}, uids: {}, checks: {} };
+const evidence = {
+  run: RUN,
+  lobby: { mode: LOBBY_MODE, origin: LOBBY, source: process.env.LOBBY_SOURCE ?? null },
+  accounts: {},
+  uids: {},
+  checks: {},
+};
+
+/** 真實大廳：在 wrangler 的本機資料裡找有 users 表的 AccountStore sqlite；測試大廳：fakeLobby 的 sqlite */
+function openLobbyDb() {
+  if (LOBBY_MODE !== 'real') return { db: new DatabaseSync(FAKE_LOBBY_DB, { readOnly: true }), file: FAKE_LOBBY_DB };
+  for (const file of findLobbySqliteFiles()) {
+    const db = new DatabaseSync(file, { readOnly: true });
+    if (db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'users'").get()) return { db, file };
+    db.close();
+  }
+  throw new Error('wrangler 本機資料裡找不到 AccountStore 的 users 表');
+}
 
 mkdirSync(OUT, { recursive: true });
 
@@ -294,6 +312,11 @@ test('大廳帳號登入、三人整場、伺服器權限、錯票與登出', as
   const chess = await lobbyGet(m, `${LOBBY}/api/ticket?aud=chess`);
   const real = await lobbyGet(m, TICKET_URL);
   const [header, payload, signature] = real.body.ticket.split('.');
+  const claims = decode(payload);
+  expect(decode(header).alg).toBe('ES256');
+  expect(claims.iss).toBe(LOBBY);
+  expect(claims.aud).toBe('love-letter');
+  evidence.checks.ticket = { alg: decode(header).alg, kid: decode(header).kid ?? null, iss: claims.iss, aud: claims.aud, ttl: claims.exp - claims.iat };
   const forged = `${header}.${encode({ ...decode(payload), sub: tokens.ming.uid.replace(/^lobby-/, '') })}.${signature}`;
   const wrong = [
     ['09-wrong-ticket-audience', chess.body.ticket, '票證不是給這款遊戲的'],
@@ -350,11 +373,11 @@ test('大廳帳號登入、三人整場、伺服器權限、錯票與登出', as
   evidence.uids.mallory = malloryToken.uid;
   evidence.checks.nameForcing = Object.values(forced.players).map((p) => ({ uid: p.id, sent: p.id === malloryToken.uid ? '冒名者' : '冒名者二號', stored: p.name }));
 
-  // 10. 資料庫截圖：測試大廳 users、Auth 模擬器帳號、RTDB 房間
+  // 10. 資料庫截圖：大廳 users、Auth 模擬器帳號、RTDB 房間
   const emails = [ming, hua, mallory].map((u) => u.email);
   const lobbySql = `SELECT id, name, email, datetime(created_at / 1000, 'unixepoch') AS created_utc
 FROM users WHERE email IN (${emails.map((e) => `'${e}'`).join(', ')}) ORDER BY created_at`;
-  const lobbyDb = new DatabaseSync(LOBBY_DB, { readOnly: true });
+  const { db: lobbyDb, file: lobbyFile } = openLobbyDb();
   const lobbyRows = lobbyDb.prepare(lobbySql).all();
   const sessionSql = `SELECT u.name, COUNT(s.token_hash) AS active_sessions
 FROM users u LEFT JOIN sessions s ON s.user_id = u.id
@@ -362,7 +385,8 @@ WHERE u.email IN (${emails.map((e) => `'${e}'`).join(', ')}) GROUP BY u.id ORDER
   const sessionRows = lobbyDb.prepare(sessionSql).all();
   lobbyDb.close();
   expect(lobbyRows.map((r) => r.name)).toEqual([ming.name, hua.name, mallory.name]);
-  await dbShot(browser, 'd01-db-lobby-users', '測試大廳 SQLite：users 與 sessions', '三個大廳帳號；阿明登出後重新登入，所以只剩新的 session。密碼雜湊不列出。', [
+  evidence.lobby.sqlite = lobbyFile;
+  await dbShot(browser, 'd01-db-lobby-users', `${LOBBY_LABEL} SQLite：users 與 sessions`, `檔案：${lobbyFile}。三個大廳帳號；阿明登出後重新登入，所以只剩新的 session。密碼雜湊不列出。`, [
     section(lobbySql, lobbyRows),
     section(sessionSql, sessionRows),
   ]);

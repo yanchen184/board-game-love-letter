@@ -1,27 +1,33 @@
 {
-  "run": "mxc7iw5j",
+  "run": "mxc88ooa",
+  "lobby": {
+    "mode": "fake",
+    "origin": "http://localhost:8797",
+    "source": null,
+    "sqlite": "node_modules/.cache/lobby-ui/fake-lobby.sqlite"
+  },
   "accounts": {
     "ming": {
       "name": "大廳阿明",
-      "email": "ming-mxc7iw5j@example.test"
+      "email": "ming-mxc88ooa@example.test"
     },
     "hua": {
       "name": "大廳小花",
-      "email": "hua-mxc7iw5j@example.test"
+      "email": "hua-mxc88ooa@example.test"
     },
     "mallory": {
       "name": "大廳試錯",
-      "email": "mallory-mxc7iw5j@example.test"
+      "email": "mallory-mxc88ooa@example.test"
     }
   },
   "uids": {
-    "ming": "lobby-eda3fd96-3f86-4721-873d-681684bd0000",
-    "hua": "lobby-b39eb577-f171-49fa-a45d-4f87b383a396",
-    "mallory": "lobby-91cbbb26-c6c2-4478-a66d-e64998e00ff1"
+    "ming": "lobby-f4f93f61-732b-44fd-a315-f38cb2ef8244",
+    "hua": "lobby-8e0db967-0734-432f-a977-2cbe83203f4e",
+    "mallory": "lobby-87cc486e-f401-452c-9a02-bd9f7da11f3a"
   },
   "checks": {
     "outOfTurnDraw": {
-      "uid": "lobby-b39eb577-f171-49fa-a45d-4f87b383a396",
+      "uid": "lobby-8e0db967-0734-432f-a977-2cbe83203f4e",
       "status": 400,
       "error": {
         "message": "不是你的回合",
@@ -29,11 +35,11 @@
       }
     },
     "game": {
-      "winner": "訪客_9465",
+      "winner": "大廳小花",
       "scores": {
-        "大廳小花": 4,
-        "大廳阿明": 4,
-        "訪客_9465": 5
+        "訪客_5877": 4,
+        "大廳小花": 5,
+        "大廳阿明": 4
       }
     },
     "access": {
@@ -74,6 +80,13 @@
         "status": "UNAUTHENTICATED"
       }
     },
+    "ticket": {
+      "alg": "ES256",
+      "kid": "3MjE_yPupup8",
+      "iss": "http://localhost:8797",
+      "aud": "love-letter",
+      "ttl": 300
+    },
     "wrongTickets": [
       {
         "case": "09-wrong-ticket-audience",
@@ -89,22 +102,22 @@
       }
     ],
     "relogin": {
-      "uid": "lobby-eda3fd96-3f86-4721-873d-681684bd0000",
+      "uid": "lobby-f4f93f61-732b-44fd-a315-f38cb2ef8244",
       "sameAsBefore": true
     },
     "nameForcing": [
       {
-        "uid": "lobby-91cbbb26-c6c2-4478-a66d-e64998e00ff1",
+        "uid": "lobby-87cc486e-f401-452c-9a02-bd9f7da11f3a",
         "sent": "冒名者",
         "stored": "大廳試錯"
       },
       {
-        "uid": "lobby-b39eb577-f171-49fa-a45d-4f87b383a396",
+        "uid": "lobby-8e0db967-0734-432f-a977-2cbe83203f4e",
         "sent": "冒名者二號",
         "stored": "大廳小花"
       }
     ]
   },
-  "roomId": "room_1796583678860_ghgl6d51k",
+  "roomId": "room_1796584881765_bju0tf3r8",
   "pageErrors": []
 }

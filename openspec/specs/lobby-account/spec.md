@@ -95,7 +95,8 @@
 | 登出 | LOBBY-9 | `tests/lobby/roundtrip.ui.js` | 同上 | 通過（測試大廳） |
 
 - `tests/lobby/roundtrip.ui.js` 用 `tests/lobby/fakeLobby.mjs` 這個測試大廳：照 game-lobby 的 API 合約簽 ES256 票證，登入頁與 SDK 讀 game-lobby 的 `public/`。沒有對正式大廳或 game-lobby 本身的 Worker 跑過。
-- 執行：`npm run test:lobby`（需本機有 game-lobby 的 `public/`，路徑由 `LOBBY_PUBLIC` 指定）。不在 CI 內。
+- 執行：`npm run test:lobby`（需本機有 game-lobby 的 `public/`，路徑由 `LOBBY_PUBLIC` 指定）。
+- `LOBBY_MODE=real` 時同一支測試改連 game-lobby 本身的 Worker（`tests/lobby/realLobby.mjs` 在 `LOBBY_DIR` 執行 `wrangler dev --local`，資料寫到 `LOBBY_STATE`），並檢查票證 `iss` 等於大廳網址、`aud` 為 `love-letter`。CI 在 `.github/workflows/lobby-roundtrip.yml`，checkout `yanchen184/game-lobby@5d959d6822ca8355b05088b3e98921592ccdd600`；需要 `GAME_LOBBY_DEPLOY_KEY` secret，沒有時整個 job 跳過。此模式尚未跑過。
 - `lobby` 與 `lobbyName` 只在 ID token 內，不存進 Auth 使用者記錄。
 - 正式專案沒有部署 `lobbyLogin`。大廳 `src/games.json` 已有 `love-letter`，所以 `/api/ticket?aud=love-letter` 會簽票；該筆仍是 `status: preparing`、沒有 `url`。
 - 正式大廳簽的票證不帶 `email_verified`，所以大廳帳號在 Auth 不會有 email。

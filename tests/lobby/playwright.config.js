@@ -1,10 +1,11 @@
 import { defineConfig } from '@playwright/test';
+import { FAKE_LOBBY_DB, LOBBY_MODE, LOBBY_ORIGIN, LOBBY_PORT, LOBBY_PUBLIC } from './lobbyTarget.js';
 
-const LOBBY_ORIGIN = 'http://localhost:8797';
-const LOBBY_PUBLIC = process.env.LOBBY_PUBLIC || 'C:/Users/user/workspace/game-lobby/public';
-export const LOBBY_DB = 'node_modules/.cache/lobby-ui/fake-lobby.sqlite';
-// 測試大廳的 CORS 只放行 localhost，所以遊戲用 localhost 開，不用 127.0.0.1
 const BASE_URL = 'http://localhost:5298/';
+
+const lobbyServer = LOBBY_MODE === 'real'
+  ? { command: 'node tests/lobby/realLobby.mjs', timeout: 180000 }
+  : { command: `node tests/lobby/fakeLobby.mjs --public "${LOBBY_PUBLIC}" --db ${FAKE_LOBBY_DB} --port ${LOBBY_PORT} --reset` };
 
 export default defineConfig({
   testDir: '.',
@@ -14,14 +15,16 @@ export default defineConfig({
   timeout: 1800000,
   outputDir: '../../node_modules/.cache/lobby-ui/results',
   globalSetup: '../current-state/loadRules.js',
-  use: { baseURL: BASE_URL, actionTimeout: 30000, channel: 'chrome', viewport: { width: 1280, height: 860 }, locale: 'zh-TW' },
+  use: {
+    baseURL: BASE_URL,
+    actionTimeout: 30000,
+    // CI 用 Playwright 內建的 Chromium，本機用已安裝的 Chrome
+    channel: process.env.CI ? undefined : 'chrome',
+    viewport: { width: 1280, height: 860 },
+    locale: 'zh-TW',
+  },
   webServer: [
-    {
-      command: `node tests/lobby/fakeLobby.mjs --public "${LOBBY_PUBLIC}" --db ${LOBBY_DB} --port 8797 --reset`,
-      cwd: '../..',
-      url: `${LOBBY_ORIGIN}/api/session`,
-      reuseExistingServer: false,
-    },
+    { ...lobbyServer, cwd: '../..', url: `${LOBBY_ORIGIN}/api/session`, reuseExistingServer: false },
     {
       command: 'npx vite --config tests/current-state/vite.config.js --host localhost --port 5298 --strictPort',
       cwd: '../..',
