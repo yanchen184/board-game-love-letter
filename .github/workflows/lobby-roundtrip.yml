@@ -1,0 +1,123 @@
+name: Lobby round-trip
+
+# 情書對 game-lobby 本身的 Worker 跑大廳帳號整合測試。全部在 runner 本機：
+# wrangler dev（--local，資料在 RUNNER_TEMP）、Firebase 模擬器（demo-love-letter）、Playwright Chromium。
+# game-lobby 是 private repo，需要 GAME_LOBBY_DEPLOY_KEY（game-lobby 的唯讀 deploy key 私鑰）；沒有這個 secret 時整個 job 跳過。
+
+on:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      lobby_ref:
+        description: game-lobby commit SHA
+        required: true
+        default: 5d959d6822ca8355b05088b3e98921592ccdd600
+
+permissions:
+  contents: read
+
+concurrency:
+  group: lobby-roundtrip-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  LOBBY_REPO: yanchen184/game-lobby
+  LOBBY_REF: ${{ inputs.lobby_ref || '5d959d6822ca8355b05088b3e98921592ccdd600' }}
+
+jobs:
+  roundtrip:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+
+    steps:
+      - name: Check lobby credential
+        id: cred
+        env:
+          KEY: ${{ secrets.GAME_LOBBY_DEPLOY_KEY }}
+        run: |
+          if [ -n "$KEY" ]; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "present=false" >> "$GITHUB_OUTPUT"
+            echo "::notice title=Lobby round-trip skipped::GAME_LOBBY_DEPLOY_KEY is not set, so ${LOBBY_REPO}@${LOBBY_REF} cannot be checked out."
+          fi
+
+      - name: Checkout love-letter
+        if: steps.cred.outputs.present == 'true'
+        uses: actions/checkout@v4
+
+      - name: Checkout game-lobby
+        if: steps.cred.outputs.present == 'true'
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ env.LOBBY_REPO }}
+          ref: ${{ env.LOBBY_REF }}
+          ssh-key: ${{ secrets.GAME_LOBBY_DEPLOY_KEY }}
+          persist-credentials: false
+          path: .lobby
+
+      - name: Record lobby source
+        if: steps.cred.outputs.present == 'true'
+        run: |
+          actual=$(git -C .lobby rev-parse HEAD)
+          echo "game-lobby ${actual}"
+          if [ "$actual" != "$LOBBY_REF" ]; then
+            echo "::error::checked out ${actual}, expected ${LOBBY_REF}"
+            exit 1
+          fi
+          echo "LOBBY_SOURCE=${LOBBY_REPO}@${actual}" >> "$GITHUB_ENV"
+          echo "### game-lobby source: \`${LOBBY_REPO}@${actual}\`" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Setup Node.js
+        if: steps.cred.outputs.present == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: |
+            package-lock.json
+            functions/package-lock.json
+            .lobby/package-lock.json
+
+      - name: Setup Java
+        if: steps.cred.outputs.present == 'true'
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Install dependencies
+        if: steps.cred.outputs.present == 'true'
+        run: |
+          npm ci
+          npm --prefix functions ci
+          npm --prefix .lobby ci --no-audit --no-fund
+          npx playwright install --with-deps chromium
+
+      - name: Build functions
+        if: steps.cred.outputs.present == 'true'
+        run: npm --prefix functions run build
+
+      - name: Point functions at the local lobby
+        if: steps.cred.outputs.present == 'true'
+        run: echo "LOBBY_ORIGIN=http://localhost:8797" > functions/.env.local
+
+      - name: Lobby round-trip
+        if: steps.cred.outputs.present == 'true'
+        env:
+          LOBBY_MODE: real
+          LOBBY_DIR: ${{ github.workspace }}/.lobby
+          LOBBY_STATE: ${{ runner.temp }}/lobby-state
+          WRANGLER_SEND_METRICS: 'false'
+        run: npm run test:lobby
+
+      - name: Upload screenshots
+        if: always() && steps.cred.outputs.present == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: lobby-roundtrip-real
+          path: |
+            docs/screenshots/lobby-sso-real/
+            node_modules/.cache/lobby-ui/results/
+          if-no-files-found: warn
+          retention-days: 14

@@ -283,6 +283,52 @@
 
 ---
 
+## 🔎 OpenSpec 現況盤點
+
+- [x] **建立 OpenSpec 現況規格、情境與測試** (Added 2026-12-05, Completed 2026-12-05)
+  - ✓ 結果見 `openspec/baseline-report.md`
+
+### Discovered During Work
+
+- [x] 大廳不能建立或加入房間（UI-2、UI-3、ROOM-4、ROOM-5）— 2026-12-05 修復
+- [x] 開始遊戲後牌桌空白（UI-4）— 2026-12-05 修復
+- [x] 第一次出牌就失敗，牌堆抽完也不會結束一輪（PLAY-8～18、ROOM-6、ROOM-7）— 2026-12-05 修復
+- [x] 任何登入者都能看到手牌（含牧師的 `peek`）、修改或刪除房間（SEC-2、SEC-3）— 2026-12-05 修復
+- [x] `src/game/` 的 ENG-4、5、6、7、10 — 2026-12-05 修復；ENG-8（完全同分）、ENG-9（兩人局移除張數）規則不明，未改
+- [ ] 線上對戰（`src/services/online*.js`）與 `src/game/` 仍是兩套規則
+- [x] 修正 `npm run lint` 的參數，以及 `npm test` 誤收的測試檔 — 2026-12-05 修復
+- [ ] 創建房間視窗的「私人房間」選項沒有作用
+- [ ] 根目錄 `playwright.config.js` 仍連正式 Firebase
+
+## 🛠️ 修復建房、白屏與出牌
+
+- [x] **依現況規格修復建房加房、遊戲白屏與出牌失敗，emulator 實測多人到完整結算** (Added 2026-12-05, Completed 2026-12-05)
+  - ✓ 線上規則移到 `src/services/onlineRound.js`、`src/services/onlinePlay.js`，依 AEG 2012 版
+  - ✓ 牌桌拆成 `GameTable`、`PlayControls`、`WaitingRoom`、`GameOver`；大廳拆出 `LobbyHeader`、`RoomList`、`DemoModeBanner`
+  - ✓ 新增單元測試 35 個、元件測試 10 個；emulator 服務測試 42/42、畫面測試 7/7（UI-7 從大廳打到整場結算）
+
+## 🔐 手牌外洩、非成員改房與引擎缺口
+
+- [x] **修復手牌與牧師 peek 外洩、非成員可改房；修正 ENG-4～10 有依據者；實測 3–4 人、手機、斷線重連** (Added 2026-12-05, Completed 2026-12-05)
+  - ✓ 牌局拆成 `games/{roomId}/public`、`hands/{uid}`、`secret`；所有寫入改走 Cloud Functions（`functions/`），規則只允許讀自己的手牌
+  - ✓ emulator 服務測試 45/45（含 SEC-1～6 負向情境）；畫面測試 UI-8～11（三人、四人、手機 390×844、斷線重連）
+  - ✓ 引擎修 ENG-4/5/6/7/10；ENG-8、ENG-9 規則不明，列於 `openspec/baseline-report.md`
+  - 未部署規則與 Functions（部署 Functions 需 Blaze 方案）
+
+## 🧭 規則複查、牧師畫面與同時送出
+
+- [x] **依 AEG 2012 複查規則與多人安全，補牧師畫面與同時送出測試，修正有證據的問題** (Added 2026-12-06, Completed 2026-12-06)
+  - ✓ 牌堆已空時輪到者離座改為直接比牌（PLAY-19）；空牌堆抽牌回傳「牌堆已空」（PLAY-20）
+  - ✓ 新增 UI-12 牧師看牌畫面、CONC-1～4 同時送出測試
+
+### Discovered During Work
+
+- [ ] 中途離座後勝利所需代幣依剩下人數重算，規則書未規定（待決）
+- [ ] 建房沒有頻率限制
+- [ ] 同一玩家可同時是多個房間的成員，`users/{uid}/room` 只記最後一個
+
+---
+
 ## 📝 Notes
 
 ### Decision Log

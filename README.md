@@ -118,9 +118,14 @@ npm run build           # Build for production
 npm run preview         # Preview production build
 
 # Testing
-npm run test            # Run tests
+npm run test            # Run unit and component tests (src/**/*.test.{js,jsx})
 npm run test:ui         # Run tests with UI
-npm run test:coverage   # Generate coverage report
+npm run test:coverage   # Coverage for src/game and src/services/online*.js
+
+# Multiplayer tests against local Firebase emulators (requires firebase-tools)
+npm --prefix functions install && npm --prefix functions run build
+firebase emulators:exec --config tests/current-state/firebase.json --only auth,database,functions --project demo-love-letter "npx vitest run --silent --config tests/current-state/vitest.config.js"
+firebase emulators:exec --config tests/current-state/firebase.json --only auth,database,functions --project demo-love-letter "npx playwright test --config tests/current-state/playwright.config.js"
 
 # Linting
 npm run lint            # Check code quality
@@ -129,6 +134,8 @@ npm run lint:fix        # Fix auto-fixable issues
 # Deployment
 npm run deploy          # Deploy to Firebase Hosting
 ```
+
+Current behaviour, known gaps and how to run the emulator tests: [`openspec/baseline-report.md`](openspec/baseline-report.md).
 
 ## 🎲 Game Rules
 

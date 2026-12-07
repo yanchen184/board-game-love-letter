@@ -1,7 +1,10 @@
 import { Deck } from './Deck.js';
 import { Player } from './Player.js';
-import { GAME_RULES } from './constants.js';
 import {
+  GAME_RULES, cardCanTargetSelf, cardRequiresTarget, getCardData,
+} from './constants.js';
+import {
+  getValidTargets,
   validateTurn,
   shouldEndRound,
   determineRoundWinner,
@@ -38,6 +41,7 @@ export class GameState {
     this.deck = new Deck();
     this.removedCards = [];
     this.currentPlayerIndex = 0;
+    this.nextStarterIndex = 0;
     this.roundNumber = options.roundNumber || 0;
     this.gameOver = false;
     this.winner = null;
@@ -86,13 +90,12 @@ export class GameState {
       player.addCard(card);
     });
 
-    // Reset to first player
-    this.currentPlayerIndex = 0;
+    // Reason: the previous round's winner starts the next round (first round: seat 0)
+    this.currentPlayerIndex = this.nextStarterIndex;
   }
 
   /**
-   * Clear protection from all players at start of turn
-   * Protection only lasts until your NEXT turn (not the entire round)
+   * Clear protection from all players
    */
   clearProtections() {
     this.players.forEach(p => p.clearProtection());
@@ -107,8 +110,21 @@ export class GameState {
       this.currentPlayerIndex = (this.currentPlayerIndex + 1) % this.playerCount;
     } while (this.players[this.currentPlayerIndex].eliminated);
 
-    // CRITICAL: Clear all protections at start of new turn
-    this.clearProtections();
+    // Reason: Handmaid protects until the protected player's own next turn starts
+    this.getCurrentPlayer().clearProtection();
+  }
+
+  /**
+   * Whether a targeted card has nobody to target (all others protected or eliminated).
+   * Prince can always target self, so it never falls into this case.
+   * @param {Player} player - Current player
+   * @param {number} cardValue - Card being played
+   * @returns {boolean} True if the card is discarded without effect
+   */
+  hasNoTarget(player, cardValue) {
+    return cardRequiresTarget(cardValue)
+      && !cardCanTargetSelf(cardValue)
+      && getValidTargets(player, this.players).length === 0;
   }
 
   /**
@@ -146,8 +162,13 @@ export class GameState {
     });
 
     if (!validation.valid) {
+      // Reason: an invalid play must leave hand and deck exactly as before so the player can retry
+      player.removeCard(drawnCard);
+      this.deck.cards.push(drawnCard);
       throw new Error(`Invalid turn: ${validation.error}`);
     }
+
+    const noTarget = this.hasNoTarget(player, cardValue);
 
     // Remove card from hand and discard it
     player.discard(cardValue);
@@ -165,14 +186,10 @@ export class GameState {
       return result;
     }
 
-    // Execute card effect
-    const effectResult = executeCardEffect(
-      cardValue,
-      player,
-      target,
-      guessValue,
-      this
-    );
+    // Reason: with every opponent protected, a targeted card is discarded with no effect
+    const effectResult = noTarget
+      ? { card: getCardData(cardValue).nameEn, playerId: player.id, effect: 'none', noTarget: true }
+      : executeCardEffect(cardValue, player, target, guessValue, this);
 
     // Record turn in history
     this.turnHistory.push({
@@ -199,6 +216,7 @@ export class GameState {
   endRound() {
     const winner = determineRoundWinner(this.players);
     winner.addToken();
+    this.nextStarterIndex = this.players.indexOf(winner);
 
     const result = {
       roundNumber: this.roundNumber,
@@ -221,15 +239,17 @@ export class GameState {
 
   /**
    * Get current game state as JSON
-   * @param {boolean} [hideHands=false] - Hide player hands
+   * @param {boolean} [hideHands=false] - Hide player hands and deck contents
    * @returns {Object} Game state
    */
   toJSON(hideHands = false) {
     return {
       roundNumber: this.roundNumber,
       currentPlayerIndex: this.currentPlayerIndex,
+      nextStarterIndex: this.nextStarterIndex,
       currentPlayerId: this.getCurrentPlayer().id,
       deckSize: this.deck.size,
+      ...(hideHands ? {} : { deck: this.deck.getCards() }),
       removedCards: [...this.removedCards],
       players: this.players.map(p => p.toJSON(hideHands)),
       gameOver: this.gameOver,
@@ -240,28 +260,25 @@ export class GameState {
 
   /**
    * Create game from JSON data
-   * @param {Object} data - Saved game state
+   * @param {Object} data - Saved game state from toJSON() (must include deck)
    * @returns {GameState} Restored game state
+   * @throws {Error} If the saved state has no deck contents (e.g. toJSON(true))
    */
   static fromJSON(data) {
+    if (!Array.isArray(data.deck)) {
+      throw new Error('Saved game is missing deck cards');
+    }
     const players = data.players.map(p => Player.fromJSON(p));
     const game = new GameState(players, { roundNumber: data.roundNumber });
 
     game.currentPlayerIndex = data.currentPlayerIndex;
+    game.nextStarterIndex = data.nextStarterIndex || 0;
+    game.deck.cards = [...data.deck];
     game.removedCards = data.removedCards || [];
     game.gameOver = data.gameOver || false;
 
     if (data.winner) {
       game.winner = players.find(p => p.id === data.winner);
-    }
-
-    // Restore deck state
-    // Note: Deck order cannot be perfectly restored without storing full deck state
-    // This is a simplified restoration
-    game.deck = new Deck();
-    const cardsToRemove = game.deck.size - data.deckSize;
-    for (let i = 0; i < cardsToRemove; i++) {
-      game.deck.draw();
     }
 
     return game;

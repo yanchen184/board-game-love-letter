@@ -6,16 +6,21 @@ import PropTypes from 'prop-types';
  * CreateRoomModal component - modal for creating a new game room
  * Allows users to set room name, max players, and privacy settings
  */
-const CreateRoomModal = ({ onClose }) => {
+const CreateRoomModal = ({ onClose, onCreate }) => {
   const [roomName, setRoomName] = useState('');
   const [maxPlayers, setMaxPlayers] = useState(4);
   const [isPrivate, setIsPrivate] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    // TODO: Implement room creation logic
-    console.log('Creating room:', { roomName, maxPlayers, isPrivate });
-    onClose();
+    if (submitting || !roomName.trim()) return;
+    setSubmitting(true);
+    try {
+      await onCreate({ name: roomName.trim(), maxPlayers, isPrivate });
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -146,16 +151,16 @@ const CreateRoomModal = ({ onClose }) => {
               type="submit"
               whileHover={{ scale: 1.02 }}
               whileTap={{ scale: 0.98 }}
-              disabled={!roomName.trim()}
+              disabled={!roomName.trim() || submitting}
               className={`
                 flex-1 py-3 px-6 font-display rounded-lg shadow-lg transition-all duration-300
-                ${roomName.trim()
+                ${roomName.trim() && !submitting
                   ? 'bg-gradient-to-r from-primary-500 to-royal-purple text-white hover:shadow-xl'
                   : 'bg-gray-300 text-gray-500 cursor-not-allowed'
                 }
               `}
             >
-              創建房間
+              {submitting ? '建立中…' : '創建房間'}
             </motion.button>
           </div>
         </form>
@@ -178,6 +183,7 @@ const CreateRoomModal = ({ onClose }) => {
 
 CreateRoomModal.propTypes = {
   onClose: PropTypes.func.isRequired,
+  onCreate: PropTypes.func.isRequired,
 };
 
 export default CreateRoomModal;

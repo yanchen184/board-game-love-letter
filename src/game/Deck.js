@@ -1,4 +1,3 @@
-import { Card } from './Card.js';
 import { CARD_DATA, getCardsToRemove } from './constants.js';
 
 /**

@@ -6,15 +6,17 @@ import PropTypes from 'prop-types';
  * RoomCard component - displays a game room card in the lobby
  * Shows room information and join button
  */
-const RoomCard = ({ room }) => {
-  const { name, players, maxPlayers, status, host } = room;
+const STATUS_TEXT = { waiting: '等待中', playing: '遊戲中', finished: '已結束' };
+
+const RoomCard = ({ room, onJoin }) => {
+  const { name, players, maxPlayers, status, hostName, host } = room;
 
   const getStatusColor = () => {
     return status === 'waiting' ? 'text-green-400' : 'text-yellow-400';
   };
 
   const getStatusText = () => {
-    return status === 'waiting' ? '等待中' : '遊戲中';
+    return STATUS_TEXT[status] ?? '遊戲中';
   };
 
   const isFull = players >= maxPlayers;
@@ -53,7 +55,7 @@ const RoomCard = ({ room }) => {
             : 'bg-yellow-100 text-yellow-700'
           }
         `}>
-          {status === 'waiting' ? '可加入' : '進行中'}
+          {status === 'waiting' ? '可加入' : STATUS_TEXT[status] ?? '進行中'}
         </div>
       </div>
 
@@ -64,7 +66,7 @@ const RoomCard = ({ room }) => {
             <path fillRule="evenodd" d="M10 9a3 3 0 100-6 3 3 0 000 6zm-7 9a7 7 0 1114 0H3z" clipRule="evenodd" />
           </svg>
           <span className="font-body text-sm text-ink/70">
-            房主: <span className="text-ink font-semibold">{host}</span>
+            房主: <span className="text-ink font-semibold">{hostName || host}</span>
           </span>
         </div>
 
@@ -101,6 +103,7 @@ const RoomCard = ({ room }) => {
           whileHover={canJoin ? { scale: 1.02 } : {}}
           whileTap={canJoin ? { scale: 0.98 } : {}}
           disabled={!canJoin}
+          onClick={onJoin}
           className={`
             flex-1 py-3 px-4 rounded-lg font-display transition-all duration-300
             ${canJoin
@@ -109,7 +112,7 @@ const RoomCard = ({ room }) => {
             }
           `}
         >
-          {isFull ? '房間已滿' : status === 'playing' ? '觀戰' : '加入遊戲'}
+          {status !== 'waiting' ? STATUS_TEXT[status] ?? '遊戲中' : isFull ? '房間已滿' : '加入遊戲'}
         </motion.button>
 
         {status === 'playing' && (
@@ -132,13 +135,19 @@ const RoomCard = ({ room }) => {
 
 RoomCard.propTypes = {
   room: PropTypes.shape({
-    id: PropTypes.number.isRequired,
+    id: PropTypes.string.isRequired,
     name: PropTypes.string.isRequired,
     players: PropTypes.number.isRequired,
     maxPlayers: PropTypes.number.isRequired,
-    status: PropTypes.oneOf(['waiting', 'playing']).isRequired,
-    host: PropTypes.string.isRequired,
+    status: PropTypes.oneOf(['waiting', 'playing', 'finished']).isRequired,
+    host: PropTypes.string,
+    hostName: PropTypes.string,
   }).isRequired,
+  onJoin: PropTypes.func,
+};
+
+RoomCard.defaultProps = {
+  onJoin: undefined,
 };
 
 export default RoomCard;

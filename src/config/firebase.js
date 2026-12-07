@@ -3,6 +3,7 @@ import { initializeApp } from "firebase/app";
 import { getAnalytics } from "firebase/analytics";
 import { getDatabase } from "firebase/database";
 import { getAuth } from "firebase/auth";
+import { getFunctions } from "firebase/functions";
 
 // Firebase configuration
 const firebaseConfig = {
@@ -23,10 +24,11 @@ const app = initializeApp(firebaseConfig);
 const analytics = getAnalytics(app);
 const database = getDatabase(app);
 const auth = getAuth(app);
+const functions = getFunctions(app);
 
 // Console log for debugging
 console.log('🔥 Firebase initialized successfully');
 console.log('📊 Database URL:', firebaseConfig.databaseURL);
 
-export { app, analytics, database, auth };
+export { app, analytics, database, auth, functions };
 export default app;

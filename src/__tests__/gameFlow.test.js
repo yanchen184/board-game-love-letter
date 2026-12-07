@@ -34,7 +34,9 @@ describe('Game Flow Integration Tests', () => {
       expect(player1.protected).toBe(true);
       expect(player1.discardPile).toContain(CARD_TYPES.HANDMAID);
 
-      // Protection should clear on next turn
+      // Protection lasts through the opponent's turn and clears when player 1's turn starts again
+      game.nextTurn();
+      expect(player1.protected).toBe(true);
       game.nextTurn();
       expect(player1.protected).toBe(false);
     });
@@ -331,7 +333,7 @@ describe('Game Flow Integration Tests', () => {
   });
 
   describe('Handmaid Protection', () => {
-    test('CRITICAL: Protection should last until next turn START', () => {
+    test('CRITICAL: Protection should last until the player\'s own next turn START', () => {
       const player1 = new Player('p1', 'Alice');
       const player2 = new Player('p2', 'Bob');
       const player3 = new Player('p3', 'Charlie');
@@ -345,15 +347,18 @@ describe('Game Flow Integration Tests', () => {
 
       expect(player1.protected).toBe(true);
 
-      // Move to next player's turn - protection should clear
+      // Still protected during player 2 and player 3 turns
       game.nextTurn();
+      expect(player1.protected).toBe(true);
+      game.nextTurn();
+      expect(player1.protected).toBe(true);
 
+      // Back to player 1 - protection clears
+      game.nextTurn();
       expect(player1.protected).toBe(false);
-      expect(player2.protected).toBe(false);
-      expect(player3.protected).toBe(false);
     });
 
-    test('should clear all protections at turn start', () => {
+    test('should clear only the protection of the player whose turn starts', () => {
       const player1 = new Player('p1', 'Alice');
       const player2 = new Player('p2', 'Bob');
       const game = new GameState([player1, player2]);
@@ -365,7 +370,7 @@ describe('Game Flow Integration Tests', () => {
 
       game.nextTurn();
 
-      expect(player1.protected).toBe(false);
+      expect(player1.protected).toBe(true);
       expect(player2.protected).toBe(false);
     });
   });

@@ -2,6 +2,12 @@
   "database": {
     "rules": "database.rules.json"
   },
+  "functions": {
+    "source": "functions",
+    "predeploy": [
+      "npm --prefix functions run build"
+    ]
+  },
   "hosting": {
     "public": "dist",
     "ignore": [

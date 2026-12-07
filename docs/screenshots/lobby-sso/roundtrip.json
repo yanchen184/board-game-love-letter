@@ -1,0 +1,123 @@
+{
+  "run": "mxc88ooa",
+  "lobby": {
+    "mode": "fake",
+    "origin": "http://localhost:8797",
+    "source": null,
+    "sqlite": "node_modules/.cache/lobby-ui/fake-lobby.sqlite"
+  },
+  "accounts": {
+    "ming": {
+      "name": "大廳阿明",
+      "email": "ming-mxc88ooa@example.test"
+    },
+    "hua": {
+      "name": "大廳小花",
+      "email": "hua-mxc88ooa@example.test"
+    },
+    "mallory": {
+      "name": "大廳試錯",
+      "email": "mallory-mxc88ooa@example.test"
+    }
+  },
+  "uids": {
+    "ming": "lobby-f4f93f61-732b-44fd-a315-f38cb2ef8244",
+    "hua": "lobby-8e0db967-0734-432f-a977-2cbe83203f4e",
+    "mallory": "lobby-87cc486e-f401-452c-9a02-bd9f7da11f3a"
+  },
+  "checks": {
+    "outOfTurnDraw": {
+      "uid": "lobby-8e0db967-0734-432f-a977-2cbe83203f4e",
+      "status": 400,
+      "error": {
+        "message": "不是你的回合",
+        "status": "FAILED_PRECONDITION"
+      }
+    },
+    "game": {
+      "winner": "大廳小花",
+      "scores": {
+        "訪客_5877": 4,
+        "大廳小花": 5,
+        "大廳阿明": 4
+      }
+    },
+    "access": {
+      "readOwnHand": {
+        "status": 200,
+        "error": null
+      },
+      "readMemberPublic": {
+        "status": 200,
+        "error": null
+      },
+      "readOtherHand": {
+        "status": 401,
+        "error": "Permission denied"
+      },
+      "readSecret": {
+        "status": 401,
+        "error": "Permission denied"
+      },
+      "readPublicSignedOut": {
+        "status": 401,
+        "error": "Permission denied"
+      },
+      "writeStatus": {
+        "status": 401,
+        "error": "Permission denied"
+      },
+      "writeOwnName": {
+        "status": 401,
+        "error": "Permission denied"
+      },
+      "writeLobby": {
+        "status": 401,
+        "error": "Permission denied"
+      },
+      "drawSignedOut": {
+        "message": "請先登入",
+        "status": "UNAUTHENTICATED"
+      }
+    },
+    "ticket": {
+      "alg": "ES256",
+      "kid": "3MjE_yPupup8",
+      "iss": "http://localhost:8797",
+      "aud": "love-letter",
+      "ttl": 300
+    },
+    "wrongTickets": [
+      {
+        "case": "09-wrong-ticket-audience",
+        "shown": "票證不是給這款遊戲的"
+      },
+      {
+        "case": "10-wrong-ticket-forged",
+        "shown": "票證簽章無效"
+      },
+      {
+        "case": "11-wrong-ticket-garbage",
+        "shown": "票證格式錯誤"
+      }
+    ],
+    "relogin": {
+      "uid": "lobby-f4f93f61-732b-44fd-a315-f38cb2ef8244",
+      "sameAsBefore": true
+    },
+    "nameForcing": [
+      {
+        "uid": "lobby-87cc486e-f401-452c-9a02-bd9f7da11f3a",
+        "sent": "冒名者",
+        "stored": "大廳試錯"
+      },
+      {
+        "uid": "lobby-8e0db967-0734-432f-a977-2cbe83203f4e",
+        "sent": "冒名者二號",
+        "stored": "大廳小花"
+      }
+    ]
+  },
+  "roomId": "room_1796584881765_bju0tf3r8",
+  "pageErrors": []
+}

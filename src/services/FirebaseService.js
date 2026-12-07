@@ -1,351 +1,120 @@
 /**
- * Firebase Service
- * Handles all Firebase Realtime Database operations for the Love Letter game
+ * Firebase 讀取與 Cloud Functions 呼叫
+ * 客戶端只讀 lobby、自己可見的牌桌與 presence；所有房間與牌局寫入都走 Cloud Functions。
  */
 
-import { database } from '../config/firebase';
+import { database, functions } from '../config/firebase';
 import {
-  ref,
-  set,
-  get,
-  update,
-  remove,
-  onValue,
-  off,
-  push,
-  serverTimestamp,
-  onDisconnect
+  get, onDisconnect, onValue, ref, set,
 } from 'firebase/database';
+import { httpsCallable } from 'firebase/functions';
+import { viewRoom } from './onlineTable';
 
 class FirebaseService {
   constructor() {
-    this.listeners = new Map(); // 儲存所有監聽器
+    this.listeners = new Map();
   }
 
-  // ==================== 房間管理 ====================
+  /**
+   * 呼叫 Cloud Function
+   * @param {string} name - 函式名稱
+   * @param {Object} data - 參數
+   * @returns {Promise<Object>} 函式回傳值
+   */
+  async call(name, data) {
+    const result = await httpsCallable(functions, name)(data);
+    return result.data;
+  }
 
   /**
-   * 創建新遊戲房間
-   * @param {string} roomId - 房間 ID
-   * @param {Object} roomData - 房間資料
+   * 監聽大廳房間摘要
+   * @param {(rooms: Object[]) => void} callback
+   * @param {(error: Error) => void} [onError]
+   * @returns {Function} 取消監聽
    */
-  async createRoom(roomId, roomData) {
-    const roomRef = ref(database, `rooms/${roomId}`);
-    const newRoom = {
-      ...roomData,
-      createdAt: serverTimestamp(),
-      updatedAt: serverTimestamp(),
-      status: 'waiting', // waiting, playing, finished
+  onRoomsChange(callback, onError) {
+    const unsubscribe = onValue(ref(database, 'lobby'), (snapshot) => {
+      const rooms = Object.entries(snapshot.val() || {}).map(([id, room]) => ({ id, ...room }));
+      callback(rooms.sort((a, b) => (b.createdAt ?? 0) - (a.createdAt ?? 0)));
+    }, onError);
+    return this.track('lobby', unsubscribe);
+  }
+
+  /**
+   * 監聽玩家看得到的房間：公開資料、自己的手牌與在線狀態
+   * @param {string} roomId
+   * @param {string} uid
+   * @param {(room: Object|null) => void} callback - 不是成員或房間已刪除時收到 null
+   * @returns {Function} 取消監聽
+   */
+  onTableChange(roomId, uid, callback) {
+    const parts = { public: undefined, hand: null, presence: null };
+    const emit = () => {
+      if (parts.public === undefined) return;
+      callback(parts.public ? viewRoom(parts.public, parts.hand, uid, parts.presence) : null);
     };
-
-    await set(roomRef, newRoom);
-    console.log(`✅ Room created: ${roomId}`);
-    return roomId;
+    const gone = () => {
+      parts.public = null;
+      emit();
+    };
+    const subs = [
+      onValue(ref(database, `games/${roomId}/public`), (s) => { parts.public = s.val(); emit(); }, gone),
+      onValue(ref(database, `games/${roomId}/hands/${uid}`), (s) => { parts.hand = s.val(); emit(); }, () => {}),
+      onValue(ref(database, `presence/${roomId}`), (s) => { parts.presence = s.val(); emit(); }, () => {}),
+    ];
+    return this.track(`table:${roomId}`, () => subs.forEach((unsubscribe) => unsubscribe()));
   }
 
   /**
-   * 獲取所有房間列表
+   * 連線期間標記在線；每次重新連上都重設，斷線時由伺服器移除
+   * @param {string} roomId
+   * @param {string} uid
+   * @param {(error: Error) => void} [onError]
+   * @returns {Function} 停止標記
    */
-  async getRooms() {
-    const roomsRef = ref(database, 'rooms');
-    const snapshot = await get(roomsRef);
-
-    if (snapshot.exists()) {
-      const rooms = [];
-      snapshot.forEach((childSnapshot) => {
-        rooms.push({
-          id: childSnapshot.key,
-          ...childSnapshot.val()
-        });
-      });
-      return rooms;
-    }
-
-    return [];
-  }
-
-  /**
-   * 監聽房間列表變化
-   * @param {Function} callback - 回調函數
-   */
-  onRoomsChange(callback) {
-    const roomsRef = ref(database, 'rooms');
-
-    const listener = onValue(roomsRef, (snapshot) => {
-      const rooms = [];
-      if (snapshot.exists()) {
-        snapshot.forEach((childSnapshot) => {
-          rooms.push({
-            id: childSnapshot.key,
-            ...childSnapshot.val()
-          });
-        });
-      }
-      callback(rooms);
+  keepOnline(roomId, uid, onError = () => {}) {
+    const presence = ref(database, `presence/${roomId}/${uid}`);
+    const unsubscribe = onValue(ref(database, '.info/connected'), (snapshot) => {
+      if (!snapshot.val()) return;
+      onDisconnect(presence).remove()
+        .then(() => set(presence, true))
+        .catch(onError);
     });
-
-    this.listeners.set('rooms', { ref: roomsRef, listener });
-    return () => off(roomsRef, 'value', listener);
+    return this.track(`presence:${roomId}`, unsubscribe);
   }
 
   /**
-   * 獲取特定房間資料
-   * @param {string} roomId - 房間 ID
+   * 目前玩家所在的房間（重新整理或重新連線後用來回到牌桌）
+   * @param {string} uid
+   * @returns {Promise<string|null>}
    */
-  async getRoom(roomId) {
-    const roomRef = ref(database, `rooms/${roomId}`);
-    const snapshot = await get(roomRef);
-
-    if (snapshot.exists()) {
-      return {
-        id: roomId,
-        ...snapshot.val()
-      };
-    }
-
-    return null;
+  async getUserRoom(uid) {
+    return (await get(ref(database, `users/${uid}/room`))).val();
   }
 
-  /**
-   * 監聽特定房間變化
-   * @param {string} roomId - 房間 ID
-   * @param {Function} callback - 回調函數
-   */
-  onRoomChange(roomId, callback) {
-    const roomRef = ref(database, `rooms/${roomId}`);
-
-    const listener = onValue(roomRef, (snapshot) => {
-      if (snapshot.exists()) {
-        callback({
-          id: roomId,
-          ...snapshot.val()
-        });
-      } else {
-        callback(null);
-      }
-    });
-
-    this.listeners.set(`room-${roomId}`, { ref: roomRef, listener });
-    return () => off(roomRef, 'value', listener);
+  track(key, unsubscribe) {
+    this.removeListener(key);
+    this.listeners.set(key, unsubscribe);
+    return () => {
+      if (this.listeners.get(key) === unsubscribe) this.listeners.delete(key);
+      unsubscribe();
+    };
   }
 
-  /**
-   * 更新房間資料
-   * @param {string} roomId - 房間 ID
-   * @param {Object} updates - 要更新的資料
-   */
-  async updateRoom(roomId, updates) {
-    const roomRef = ref(database, `rooms/${roomId}`);
-    await update(roomRef, {
-      ...updates,
-      updatedAt: serverTimestamp()
-    });
-    console.log(`✅ Room updated: ${roomId}`);
-  }
-
-  /**
-   * 刪除房間
-   * @param {string} roomId - 房間 ID
-   */
-  async deleteRoom(roomId) {
-    const roomRef = ref(database, `rooms/${roomId}`);
-    await remove(roomRef);
-    console.log(`✅ Room deleted: ${roomId}`);
-  }
-
-  // ==================== 玩家管理 ====================
-
-  /**
-   * 玩家加入房間
-   * @param {string} roomId - 房間 ID
-   * @param {Object} playerData - 玩家資料
-   */
-  async joinRoom(roomId, playerData) {
-    const playerRef = ref(database, `rooms/${roomId}/players/${playerData.id}`);
-
-    await set(playerRef, {
-      ...playerData,
-      joinedAt: serverTimestamp(),
-      isOnline: true
-    });
-
-    // 設定離線處理
-    const onDisconnectRef = onDisconnect(playerRef);
-    await onDisconnectRef.update({ isOnline: false });
-
-    console.log(`✅ Player ${playerData.name} joined room ${roomId}`);
-  }
-
-  /**
-   * 玩家離開房間
-   * @param {string} roomId - 房間 ID
-   * @param {string} playerId - 玩家 ID
-   */
-  async leaveRoom(roomId, playerId) {
-    const playerRef = ref(database, `rooms/${roomId}/players/${playerId}`);
-    await remove(playerRef);
-    console.log(`✅ Player ${playerId} left room ${roomId}`);
-  }
-
-  /**
-   * 更新玩家狀態
-   * @param {string} roomId - 房間 ID
-   * @param {string} playerId - 玩家 ID
-   * @param {Object} updates - 要更新的資料
-   */
-  async updatePlayer(roomId, playerId, updates) {
-    const playerRef = ref(database, `rooms/${roomId}/players/${playerId}`);
-    await update(playerRef, updates);
-  }
-
-  // ==================== 遊戲狀態管理 ====================
-
-  /**
-   * 更新遊戲狀態
-   * @param {string} roomId - 房間 ID
-   * @param {Object} gameState - 遊戲狀態
-   */
-  async updateGameState(roomId, gameState) {
-    const gameStateRef = ref(database, `rooms/${roomId}/gameState`);
-    await set(gameStateRef, {
-      ...gameState,
-      updatedAt: serverTimestamp()
-    });
-    console.log(`✅ Game state updated for room ${roomId}`);
-  }
-
-  /**
-   * 監聽遊戲狀態變化
-   * @param {string} roomId - 房間 ID
-   * @param {Function} callback - 回調函數
-   */
-  onGameStateChange(roomId, callback) {
-    const gameStateRef = ref(database, `rooms/${roomId}/gameState`);
-
-    const listener = onValue(gameStateRef, (snapshot) => {
-      if (snapshot.exists()) {
-        callback(snapshot.val());
-      } else {
-        callback(null);
-      }
-    });
-
-    this.listeners.set(`gameState-${roomId}`, { ref: gameStateRef, listener });
-    return () => off(gameStateRef, 'value', listener);
-  }
-
-  /**
-   * 執行遊戲動作
-   * @param {string} roomId - 房間 ID
-   * @param {Object} action - 動作資料
-   */
-  async performAction(roomId, action) {
-    const actionsRef = ref(database, `rooms/${roomId}/actions`);
-    const newActionRef = push(actionsRef);
-
-    await set(newActionRef, {
-      ...action,
-      timestamp: serverTimestamp()
-    });
-
-    console.log(`✅ Action performed in room ${roomId}:`, action.type);
-  }
-
-  /**
-   * 監聽遊戲動作
-   * @param {string} roomId - 房間 ID
-   * @param {Function} callback - 回調函數
-   */
-  onActionPerformed(roomId, callback) {
-    const actionsRef = ref(database, `rooms/${roomId}/actions`);
-
-    const listener = onValue(actionsRef, (snapshot) => {
-      if (snapshot.exists()) {
-        const actions = [];
-        snapshot.forEach((childSnapshot) => {
-          actions.push({
-            id: childSnapshot.key,
-            ...childSnapshot.val()
-          });
-        });
-        callback(actions);
-      }
-    });
-
-    this.listeners.set(`actions-${roomId}`, { ref: actionsRef, listener });
-    return () => off(actionsRef, 'value', listener);
-  }
-
-  // ==================== 聊天功能 ====================
-
-  /**
-   * 發送訊息
-   * @param {string} roomId - 房間 ID
-   * @param {Object} message - 訊息資料
-   */
-  async sendMessage(roomId, message) {
-    const messagesRef = ref(database, `rooms/${roomId}/messages`);
-    const newMessageRef = push(messagesRef);
-
-    await set(newMessageRef, {
-      ...message,
-      timestamp: serverTimestamp()
-    });
-  }
-
-  /**
-   * 監聽聊天訊息
-   * @param {string} roomId - 房間 ID
-   * @param {Function} callback - 回調函數
-   */
-  onMessagesChange(roomId, callback) {
-    const messagesRef = ref(database, `rooms/${roomId}/messages`);
-
-    const listener = onValue(messagesRef, (snapshot) => {
-      const messages = [];
-      if (snapshot.exists()) {
-        snapshot.forEach((childSnapshot) => {
-          messages.push({
-            id: childSnapshot.key,
-            ...childSnapshot.val()
-          });
-        });
-      }
-      callback(messages);
-    });
-
-    this.listeners.set(`messages-${roomId}`, { ref: messagesRef, listener });
-    return () => off(messagesRef, 'value', listener);
-  }
-
-  // ==================== 清理功能 ====================
-
-  /**
-   * 移除特定監聽器
-   * @param {string} key - 監聽器的 key
-   */
   removeListener(key) {
-    const listener = this.listeners.get(key);
-    if (listener) {
-      off(listener.ref, 'value', listener.listener);
+    const unsubscribe = this.listeners.get(key);
+    if (unsubscribe) {
+      unsubscribe();
       this.listeners.delete(key);
-      console.log(`🗑️ Listener removed: ${key}`);
     }
   }
 
-  /**
-   * 移除所有監聽器
-   */
   removeAllListeners() {
-    this.listeners.forEach((listener, key) => {
-      off(listener.ref, 'value', listener.listener);
-      console.log(`🗑️ Listener removed: ${key}`);
-    });
+    this.listeners.forEach((unsubscribe) => unsubscribe());
     this.listeners.clear();
   }
 }
 
-// 創建單例實例
 const firebaseService = new FirebaseService();
 
 export default firebaseService;
