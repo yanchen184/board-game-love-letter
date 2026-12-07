@@ -1,5 +1,5 @@
 {
-  "run": "mxdhe3bp",
+  "run": "mxdpuomt",
   "lobby": {
     "mode": "fake",
     "origin": "http://localhost:8797",
@@ -9,21 +9,21 @@
   "accounts": {
     "ming": {
       "name": "大廳阿明",
-      "email": "ming-mxdhe3bp@example.test"
+      "email": "ming-mxdpuomt@example.test"
     },
     "hua": {
       "name": "大廳小花",
-      "email": "hua-mxdhe3bp@example.test"
+      "email": "hua-mxdpuomt@example.test"
     },
     "mallory": {
       "name": "大廳試錯",
-      "email": "mallory-mxdhe3bp@example.test"
+      "email": "mallory-mxdpuomt@example.test"
     }
   },
   "checks": {
     "mobileTableScrollWidth": 390,
     "outOfTurnDraw": {
-      "uid": "lobby-24e9e027-794a-4cd9-be2c-dd85463be3df",
+      "uid": "lobby-686578fd-1729-4e02-b444-e04a6bd5397e",
       "reply": {
         "type": "REPLY",
         "id": 2,
@@ -37,8 +37,8 @@
       "ok": false,
       "error": "你已在其他房間中，請先離開"
     },
-    "actions": 110,
-    "finishedText": "遊戲結束\n\n🎉 大廳小花 贏得遊戲！\n\n大廳小花\n7 枚代幣\n大廳阿明\n1 枚代幣\n返回大廳",
+    "actions": 116,
+    "finishedText": "遊戲結束\n\n🎉 大廳阿明 贏得遊戲！\n\n大廳阿明\n7 枚代幣\n大廳小花\n5 枚代幣\n返回大廳",
     "signedOutDraw": {
       "type": "REPLY",
       "id": 1,
@@ -71,7 +71,7 @@
       }
     ],
     "relogin": {
-      "uid": "lobby-540995e1-261a-4663-bbae-a47b6079f0eb",
+      "uid": "lobby-6b79aafd-1ce3-4365-86f0-411eb8fbb9a0",
       "name": "大廳阿明"
     },
     "storage": {
@@ -80,13 +80,13 @@
       "consumedTickets": 7,
       "players": [
         {
-          "id": "lobby-24e9e027-794a-4cd9-be2c-dd85463be3df",
+          "id": "lobby-686578fd-1729-4e02-b444-e04a6bd5397e",
           "name": "大廳小花",
           "isHost": true
         }
       ]
     }
   },
-  "roomId": "room_1796660706741_qghb3fjfd",
+  "roomId": "room_1796674918047_5003l9csz",
   "pageErrors": []
 }

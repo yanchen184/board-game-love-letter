@@ -4,7 +4,8 @@
 import { expect } from '@playwright/test';
 
 const handRegion = (page) => page.getByRole('region', { name: '我的手牌' });
-const playable = (page) => handRegion(page).getByRole('button', { name: /^\d / });
+// Reason: 手牌是帶 aria-label 的 div[role=button]；衛兵的猜測鈕是 <button>，名稱同樣以數字開頭
+const playable = (page) => handRegion(page).locator('[role="button"][aria-label]');
 
 /** 出牌策略：遵守伯爵夫人規則、不主動打出公主 */
 export function chooseCard(values) {
@@ -35,6 +36,7 @@ async function act(page) {
   const guesses = page.getByRole('group', { name: '猜測手牌' }).getByRole('button');
   if (await guesses.count()) await guesses.first().click();
   await submit.click();
+  await expect(submit).toBeHidden({ timeout: 15000 });
   return true;
 }
 
