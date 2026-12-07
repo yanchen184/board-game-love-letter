@@ -329,6 +329,15 @@
 
 ---
 
+## ☁️ 對局伺服器改到 Cloudflare Worker（2026-12-08）
+
+- [x] Worker `love-letter` 加 Durable Object `LoveHub`：WebSocket 對局伺服器，房間、發牌、出牌由伺服器裁決
+- [x] 驗大廳票證：JWKS、ES256、`iss`、`aud=love-letter`、`exp`/`iat`，`jti` 只能用一次
+- [x] 前端改走 `gameClient`（WebSocket，斷線自動重連並換新票證）；移除 Firebase Auth、RTDB、Cloud Functions 與訪客登入
+- [x] 同一帳號不能同時坐兩間未結束的房間
+- [x] e2e `npm run test:lobby`：兩個大廳帳號（桌機 1440、手機 390）打完整場、伺服器權限、錯票、登出與 DB 截圖
+- [x] CI 改成 lint、vitest、build、wrangler dry-run；刪除未啟用的 GitHub Pages 部署
+
 ## 📝 Notes
 
 ### Decision Log

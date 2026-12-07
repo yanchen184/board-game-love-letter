@@ -6,7 +6,7 @@ import { motion } from 'framer-motion';
  * Shows wins, losses, win rate, and ranking
  */
 const PlayerStats = () => {
-  // Mock data - will be replaced with real data from Firebase
+  // Mock data
   const stats = {
     wins: 42,
     losses: 28,

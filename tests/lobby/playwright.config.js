@@ -1,7 +1,5 @@
 import { defineConfig } from '@playwright/test';
-import { FAKE_LOBBY_DB, LOBBY_MODE, LOBBY_ORIGIN, LOBBY_PORT, LOBBY_PUBLIC } from './lobbyTarget.js';
-
-const BASE_URL = 'http://localhost:5298/';
+import { FAKE_LOBBY_DB, GAME_ORIGIN, LOBBY_MODE, LOBBY_ORIGIN, LOBBY_PORT, LOBBY_PUBLIC } from './lobbyTarget.js';
 
 const lobbyServer = LOBBY_MODE === 'real'
   ? { command: 'node tests/lobby/realLobby.mjs', timeout: 180000 }
@@ -14,23 +12,16 @@ export default defineConfig({
   reporter: 'list',
   timeout: 1800000,
   outputDir: '../../node_modules/.cache/lobby-ui/results',
-  globalSetup: '../current-state/loadRules.js',
   use: {
-    baseURL: BASE_URL,
+    baseURL: `${GAME_ORIGIN}/`,
     actionTimeout: 30000,
     // CI 用 Playwright 內建的 Chromium，本機用已安裝的 Chrome
     channel: process.env.CI ? undefined : 'chrome',
-    viewport: { width: 1280, height: 860 },
+    viewport: { width: 1440, height: 900 },
     locale: 'zh-TW',
   },
   webServer: [
     { ...lobbyServer, cwd: '../..', url: `${LOBBY_ORIGIN}/api/session`, reuseExistingServer: false },
-    {
-      command: 'npx vite --config tests/current-state/vite.config.js --host localhost --port 5298 --strictPort',
-      cwd: '../..',
-      url: BASE_URL,
-      reuseExistingServer: false,
-      env: { VITE_LOBBY_ORIGIN: LOBBY_ORIGIN },
-    },
+    { command: 'node tests/lobby/gameServer.mjs', cwd: '../..', url: `${GAME_ORIGIN}/health`, timeout: 180000, reuseExistingServer: false },
   ],
 });

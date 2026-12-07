@@ -4,7 +4,7 @@ import authService from '../../services/AuthService';
 import { describeLobbyError, goToLobbyLogin, lobbySession } from '../../services/lobby';
 
 /**
- * 遊戲王大廳帳號登入區：已登入大廳時一鍵進入，未登入時轉到大廳登入頁，連不上大廳時提示改用訪客
+ * 遊戲王大廳帳號登入區：已登入大廳時一鍵進入，未登入時轉到大廳登入頁，連不上大廳時提示稍後再試
  */
 const LobbyAccountPanel = ({ onLogin, disabled }) => {
   const [status, setStatus] = useState('checking'); // checking | signed-in | signed-out | unreachable
@@ -81,7 +81,7 @@ const LobbyAccountPanel = ({ onLogin, disabled }) => {
       )}
 
       {status === 'unreachable' && (
-        <p data-testid="lobby-unreachable" className="text-sm">暫時連不到遊戲王大廳，可以先用訪客進入。</p>
+        <p data-testid="lobby-unreachable" className="text-sm">暫時連不到遊戲王大廳，請稍後重新整理再試。</p>
       )}
 
       {error && (

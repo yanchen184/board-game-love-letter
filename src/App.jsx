@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import ConnectionBanner from './components/common/ConnectionBanner';
 import LoginPage from './components/auth/LoginPage';
 import useRestoreSession from './components/auth/useRestoreSession';
 import GameLobby from './components/lobby/GameLobbyFirebase';
@@ -81,6 +82,7 @@ function App() {
 
   return (
     <div className="app-container min-h-screen bg-gradient-to-br from-purple-900 via-blue-900 to-indigo-900">
+      <ConnectionBanner />
       {renderScreen()}
     </div>
   );

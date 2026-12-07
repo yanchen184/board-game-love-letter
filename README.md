@@ -1,154 +1,49 @@
-# 情書 (Love Letter) - Web Board Game
+# 情書 (Love Letter)
 
-A multiplayer web-based implementation of the classic card game "Love Letter" built with React and Firebase.
-
-## 🎮 About the Game
-
-Love Letter is a game of risk, deduction, and luck for 2-4 players. Players attempt to deliver their love letter to the Princess while preventing other players from doing the same. The game features 8 unique character cards, each with special abilities that can help you eliminate opponents or protect yourself from their actions.
-
-## 🚀 Tech Stack
-
-- **Frontend**: React 18.2 + Vite
-- **Styling**: Tailwind CSS + GSAP Animations
-- **Backend**: Firebase
-  - Authentication (Email/Password, Google OAuth, Anonymous)
-  - Realtime Database (Game state synchronization)
-  - Cloud Functions (Server-side validation)
-  - Hosting (Deployment)
-- **State Management**: Context API + useReducer
-- **Testing**: Vitest + React Testing Library
-- **CI/CD**: GitHub Actions
-
-## 📁 Project Structure
+2–4 人線上情書，用遊戲王大廳帳號登入，對局在 Cloudflare Worker 上由伺服器裁決。
 
 ```
-board-game-love-letter/
-├── src/
-│   ├── components/
-│   │   ├── auth/              # Authentication components
-│   │   ├── game/              # Game board and card components
-│   │   ├── lobby/             # Lobby and matchmaking
-│   │   └── shared/            # Reusable UI components
-│   ├── hooks/                 # Custom React hooks
-│   ├── services/
-│   │   ├── firebase.js        # Firebase configuration
-│   │   ├── gameEngine.js      # Core game logic
-│   │   └── cardActions.js     # Card effect implementations
-│   ├── utils/                 # Utility functions
-│   └── styles/               # Global styles and theme
-├── docs/                      # Documentation
-├── PLANNING.md               # Technical architecture
-├── TASK.md                   # Task tracking
-├── INITIAL.md                # Feature requirements
-└── CLAUDE.md                 # AI development guidelines
+瀏覽器 ─大廳 SDK ticket('love-letter')→ game.yanchen.app ─ES256 票證→ 瀏覽器 ─WebSocket /ws AUTH→ Worker(LoveHub Durable Object) ─JWKS 驗票、jti 一次性→ 對局
 ```
 
-## 🎯 Features
+## 架構
 
-### Current Status: Planning Phase
-
-- [x] Project architecture design
-- [x] UI/UX design system
-- [ ] Core game logic implementation
-- [ ] React component development
-- [ ] Firebase integration
-- [ ] Multiplayer synchronization
-- [ ] Deployment
-
-See `TASK.md` for detailed progress tracking.
-
-## 🛠️ Setup Instructions
-
-### Prerequisites
-
-- Node.js v18 or higher
-- npm or yarn
-- Firebase account (free tier is sufficient)
-- Git
-
-### Installation
-
-```bash
-# Clone the repository
-git clone https://github.com/yourusername/board-game-love-letter.git
-cd board-game-love-letter
-
-# Install dependencies
-npm install
-
-# Copy environment template
-cp .env.example .env.local
-
-# Add your Firebase configuration to .env.local
-# (See Firebase Setup section below)
-
-# Start development server
-npm run dev
-```
-
-### Firebase Setup
-
-1. Create a new Firebase project at [Firebase Console](https://console.firebase.google.com)
-2. Enable the following services:
-   - Authentication (Email/Password and Google providers)
-   - Realtime Database
-   - Hosting
-   - Cloud Functions (optional, for advanced features)
-3. Get your web app configuration:
-   - Go to Project Settings > General
-   - Scroll to "Your apps" > Web apps
-   - Copy the config object
-4. Add to `.env.local`:
-
-```env
-VITE_FIREBASE_API_KEY=your_api_key
-VITE_FIREBASE_AUTH_DOMAIN=your_auth_domain
-VITE_FIREBASE_PROJECT_ID=your_project_id
-VITE_FIREBASE_STORAGE_BUCKET=your_storage_bucket
-VITE_FIREBASE_MESSAGING_SENDER_ID=your_sender_id
-VITE_FIREBASE_APP_ID=your_app_id
-```
-
-### Available Scripts
-
-```bash
-# Development
-npm run dev              # Start dev server
-npm run build           # Build for production
-npm run preview         # Preview production build
-
-# Testing
-npm run test            # Run unit and component tests (src/**/*.test.{js,jsx})
-npm run test:ui         # Run tests with UI
-npm run test:coverage   # Coverage for src/game and src/services/online*.js
-
-# Multiplayer tests against local Firebase emulators (requires firebase-tools)
-npm --prefix functions install && npm --prefix functions run build
-firebase emulators:exec --config tests/current-state/firebase.json --only auth,database,functions --project demo-love-letter "npx vitest run --silent --config tests/current-state/vitest.config.js"
-firebase emulators:exec --config tests/current-state/firebase.json --only auth,database,functions --project demo-love-letter "npx playwright test --config tests/current-state/playwright.config.js"
-
-# Linting
-npm run lint            # Check code quality
-npm run lint:fix        # Fix auto-fixable issues
-
-# Deployment（見下方「正式環境」）
-npm run deploy:site              # 前端：build 到 .site/ 並部署 Cloudflare Worker love.yanchen.app
-npm run firebase:deploy:backend  # 後端：Cloud Functions + Realtime Database 規則
-```
-
-### 正式環境
-
-`https://love.yanchen.app`（Cloudflare Worker 靜態站）→ Firebase `love-letter-84713`（Cloud Functions + Realtime Database）→ 大廳 `https://game.yanchen.app` 驗票。
-
-| 部分 | 位置 | 部署 |
+| 部分 | 位置 | 說明 |
 |------|------|------|
-| 前端 | Cloudflare Worker `love-letter`，`wrangler.toml` | `npm run deploy:site`（需 `wrangler login`） |
-| 後端 | Firebase `love-letter-84713`，`firebase.json` | `npm --prefix functions ci && npm run firebase:deploy:backend`（需 Blaze 方案） |
-| 大廳登記 | `yanchen184/game-lobby` `src/games.json` 的 `love-letter` | `origins: ["https://love.yanchen.app"]` |
+| 前端 | `src/` | React 18 + Vite + Tailwind + GSAP；連線在 `src/services/gameClient.js` |
+| 對局伺服器 | `worker/loveServer.js` | 房間、發牌、出牌全在伺服器；客戶端只收自己的手牌 |
+| 驗票 | `worker/lobbyTicket.js` | 驗 `alg` ES256、JWKS 簽章、`iss`、`aud=love-letter`、`exp`/`iat`；`jti` 用過即拒 |
+| Worker 入口 | `worker/index.js` | `/ws` 轉給 Durable Object `LoveHub`（`idFromName('global')`），`/health`，其餘走靜態資產 |
+| 規則引擎 | `src/game/`、`src/services/online*.js` | 純函式，前後端共用 |
+| 儲存 | Durable Object storage（SQLite） | `room:<id>`、`user:<uid>`、`jti:<jti>` |
 
-大廳 session cookie 是 `SameSite=Lax; Domain=.yanchen.app`，前端必須在 `*.yanchen.app` 底下才能用大廳帳號登入；GitHub Pages（`deploy.yml`）那份只能訪客登入。
+玩家 uid 是 `lobby-<大廳使用者 id>`，暱稱一律取自票證。沒有訪客登入。
 
-Current behaviour, known gaps and how to run the emulator tests: [`openspec/baseline-report.md`](openspec/baseline-report.md).
+## 本機開發
+
+1. `npm ci`
+2. `npm run dev:server`（build 到 `.site/`，`wrangler dev --local` 在 http://localhost:8787）
+3. 大廳預設 `https://game.yanchen.app`；本機大廳用 `VITE_LOBBY_ORIGIN`（前端）與 `--var LOBBY_ORIGIN:<網址>`（Worker）指定
+
+| 指令 | 用途 |
+|------|------|
+| `npx vitest run` | 單元測試（前端、規則引擎、Worker） |
+| `npm run lint` | ESLint |
+| `npm run test:lobby` | 大廳整合 e2e：測試大廳 + `wrangler dev` + Playwright，兩個帳號打完整場，截圖到 `docs/screenshots/lobby-sso/` |
+| `npm run deploy:site` | build 並部署 Worker `love-letter` 到 `love.yanchen.app`（需 `wrangler login`） |
+
+`npm run test:lobby` 的測試大廳讀 game-lobby 的 `public/`，路徑用 `LOBBY_PUBLIC` 指定（預設 `C:/Users/user/workspace/game-lobby/public`）。真實大廳模式：`LOBBY_MODE=real LOBBY_DIR=<game-lobby checkout> npm run test:lobby`，CI 在 `.github/workflows/lobby-roundtrip.yml`。
+
+## 正式環境
+
+| 項目 | 值 |
+|------|----|
+| 網址 | https://love.yanchen.app |
+| Worker | `love-letter`（`wrangler.toml`），Durable Object `LoveHub` |
+| 大廳 | https://game.yanchen.app，`games.json` 的 `love-letter` |
+| 費用 | Workers Free 方案；不使用 Firebase |
+
+大廳 session cookie 是 `SameSite=Lax; Domain=.yanchen.app`，前端必須在 `*.yanchen.app` 底下。
 
 ## 🎲 Game Rules
 
@@ -171,61 +66,12 @@ Current behaviour, known gaps and how to run the emulator tests: [`openspec/base
   - 3 players: 5 tokens
   - 4 players: 4 tokens
 
-## 📚 Documentation
+## 文件
 
-- **[PLANNING.md](./PLANNING.md)**: Complete technical architecture and development phases
-- **[TASK.md](./TASK.md)**: Detailed task breakdown and progress tracking
-- **[INITIAL.md](./INITIAL.md)**: Feature requirements and important considerations
-- **[CLAUDE.md](./CLAUDE.md)**: Development guidelines for AI assistants
-- **[docs/UX_FLOW.md](./docs/UX_FLOW.md)**: User experience and interaction flows
+- `docs/lobby-sso.md`：大廳登入與對局伺服器的驗證紀錄
+- `openspec/specs/`：現況規格
+- `PLANNING.md`、`TASK.md`、`INITIAL.md`
 
-## 🤝 Contributing
+## License
 
-This is currently a personal project, but contributions are welcome! Please:
-
-1. Read `CLAUDE.md` for coding conventions
-2. Check `TASK.md` for available tasks
-3. Follow the established patterns in `src/components/`
-4. Write tests for new features
-5. Ensure all tests pass before submitting PR
-
-## 📝 License
-
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
-
-## 🎨 Design Credits
-
-- UI/UX Design: Custom design with Japanese court aesthetic
-- Card Artwork: [To be added]
-- Font: Cinzel (Google Fonts)
-- Color Palette: Custom cherry blossom theme
-
-## 🔗 Links
-
-- **Live**: https://love.yanchen.app
-- **Documentation**: See `docs/` folder
-- **Issue Tracker**: GitHub Issues
-- **Firebase Console**: [Your Firebase Project]
-
-## 📊 Development Status
-
-| Phase | Status | Progress |
-|-------|--------|----------|
-| Phase 1: Core Game Logic | 🔴 Not Started | 0% |
-| Phase 2: React UI | 🔴 Not Started | 0% |
-| Phase 3: Firebase Integration | 🔴 Not Started | 0% |
-| Phase 4: Multiplayer Features | 🔴 Not Started | 0% |
-| Phase 5: Polish & Deployment | 🔴 Not Started | 0% |
-
-**Estimated Timeline**: 8-10 weeks
-**Current Sprint**: Project Setup
-
-See `TASK.md` for detailed progress and next steps.
-
----
-
-**Note**: This project uses Context Engineering principles to guide AI-assisted development. See `INITIAL.md` and `CLAUDE.md` for the comprehensive context that enables effective AI collaboration.
-
----
-
-Made with ❤️ and Claude Code
+MIT
