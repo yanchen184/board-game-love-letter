@@ -29,6 +29,7 @@ const now = () => Math.floor(Date.now() / 1000);
 const basePayload = (overrides = {}) => ({
   iss: ISSUER,
   sub: 'user-123',
+  jti: 'jti-1',
   aud: GAME,
   name: '王小明',
   email: 'Ming@Example.com',
@@ -67,6 +68,18 @@ function fakeAdminAuth(existing = [], takenEmails = []) {
   };
 }
 
+/** 模擬 RTDB 一次性紀錄：同一 jti 第二次回傳 false */
+function once() {
+  const seen = new Map();
+  const consume = async ({ jti, exp }) => {
+    if (seen.has(jti)) return false;
+    seen.set(jti, exp);
+    return true;
+  };
+  consume.seen = seen;
+  return consume;
+}
+
 const verifierFor = (keys) => ({
   verify: (ticket) => verifyTicket(ticket, { issuer: ISSUER, audience: GAME, keys: async () => keys.jwks }),
 });
@@ -74,7 +87,7 @@ const verifierFor = (keys) => ({
 test('有效票證、email 未驗證：建立不含 email 的 lobby-<id> 帳號並回傳帶大廳暱稱的自訂 token', async () => {
   const keys = await makeKeys();
   const auth = fakeAdminAuth();
-  const result = await lobbyLogin({ ticket: await sign(keys.privateKey, basePayload()) }, { verifier: verifierFor(keys), auth });
+  const result = await lobbyLogin({ ticket: await sign(keys.privateKey, basePayload()) }, { verifier: verifierFor(keys), auth, consumeTicket: once() });
   assert.equal(result.uid, 'lobby-user-123');
   assert.equal(result.name, '王小明');
   assert.equal(result.token, 'token:lobby-user-123:{"lobby":true,"lobbyName":"王小明"}');
@@ -85,7 +98,7 @@ test('有效票證、email 未驗證：建立不含 email 的 lobby-<id> 帳號�
 test('票證 email_verified 為 true：寫入 email 並標記已驗證', async () => {
   const keys = await makeKeys();
   const auth = fakeAdminAuth();
-  await lobbyLogin({ ticket: await sign(keys.privateKey, basePayload({ email_verified: true })) }, { verifier: verifierFor(keys), auth });
+  await lobbyLogin({ ticket: await sign(keys.privateKey, basePayload({ email_verified: true })) }, { verifier: verifierFor(keys), auth, consumeTicket: once() });
   assert.deepEqual(auth.created, [{ uid: 'lobby-user-123', displayName: '王小明', email: 'ming@example.com', emailVerified: true }]);
 });
 
@@ -93,7 +106,7 @@ for (const value of [false, 'true', 1, null]) {
   test(`票證 email_verified 為 ${JSON.stringify(value)}：視為未驗證，不寫入 email`, async () => {
     const keys = await makeKeys();
     const auth = fakeAdminAuth();
-    await lobbyLogin({ ticket: await sign(keys.privateKey, basePayload({ email_verified: value })) }, { verifier: verifierFor(keys), auth });
+    await lobbyLogin({ ticket: await sign(keys.privateKey, basePayload({ email_verified: value })) }, { verifier: verifierFor(keys), auth, consumeTicket: once() });
     assert.deepEqual(auth.created, [{ uid: 'lobby-user-123', displayName: '王小明' }]);
   });
 }
@@ -101,7 +114,7 @@ for (const value of [false, 'true', 1, null]) {
 test('既有帳號：不重建，顯示名稱同步成大廳暱稱', async () => {
   const keys = await makeKeys();
   const auth = fakeAdminAuth([{ uid: 'lobby-user-123', displayName: '舊暱稱' }]);
-  await lobbyLogin({ ticket: await sign(keys.privateKey, basePayload()) }, { verifier: verifierFor(keys), auth });
+  await lobbyLogin({ ticket: await sign(keys.privateKey, basePayload()) }, { verifier: verifierFor(keys), auth, consumeTicket: once() });
   assert.equal(auth.created.length, 0);
   assert.deepEqual(auth.updated, [{ uid: 'lobby-user-123', displayName: '王小明' }]);
 });
@@ -109,14 +122,14 @@ test('既有帳號：不重建，顯示名稱同步成大廳暱稱', async () =>
 test('既有帳號名稱相同：不更新', async () => {
   const keys = await makeKeys();
   const auth = fakeAdminAuth([{ uid: 'lobby-user-123', displayName: '王小明' }]);
-  await lobbyLogin({ ticket: await sign(keys.privateKey, basePayload()) }, { verifier: verifierFor(keys), auth });
+  await lobbyLogin({ ticket: await sign(keys.privateKey, basePayload()) }, { verifier: verifierFor(keys), auth, consumeTicket: once() });
   assert.equal(auth.updated.length, 0);
 });
 
 test('已驗證的 email 已被其他帳號使用：改建無 email 的大廳帳號', async () => {
   const keys = await makeKeys();
   const auth = fakeAdminAuth([], ['ming@example.com']);
-  await lobbyLogin({ ticket: await sign(keys.privateKey, basePayload({ email_verified: true })) }, { verifier: verifierFor(keys), auth });
+  await lobbyLogin({ ticket: await sign(keys.privateKey, basePayload({ email_verified: true })) }, { verifier: verifierFor(keys), auth, consumeTicket: once() });
   assert.deepEqual(auth.created, [{ uid: 'lobby-user-123', displayName: '王小明' }]);
 });
 
@@ -128,13 +141,42 @@ const rejects = async (payloadOrTicket, message, { tamper = false } = {}) => {
     ticket = `${head}.${b64url(JSON.stringify(basePayload({ sub: 'someone-else' })))}.${sig}`;
   }
   const auth = fakeAdminAuth();
-  await assert.rejects(lobbyLogin({ ticket }, { verifier: verifierFor(keys), auth }), (error) => {
+  await assert.rejects(lobbyLogin({ ticket }, { verifier: verifierFor(keys), auth, consumeTicket: once() }), (error) => {
     assert.ok(error instanceof LobbyLoginError);
     assert.equal(error.message, message);
     return true;
   });
   assert.equal(auth.created.length, 0);
 };
+
+test('缺 jti：拒絕', () => rejects(basePayload({ jti: undefined }), '票證缺少一次性編號'));
+test('jti 過長：拒絕', () => rejects(basePayload({ jti: 'x'.repeat(129) }), '票證缺少一次性編號'));
+
+test('同一張票證第二次使用：拒絕且不再建帳號；新票證可再登入', async () => {
+  const keys = await makeKeys();
+  const auth = fakeAdminAuth();
+  const consumeTicket = once();
+  const ticket = await sign(keys.privateKey, basePayload());
+  await lobbyLogin({ ticket }, { verifier: verifierFor(keys), auth, consumeTicket });
+  assert.deepEqual([...consumeTicket.seen.keys()], ['jti-1']);
+  await assert.rejects(lobbyLogin({ ticket }, { verifier: verifierFor(keys), auth, consumeTicket }), (error) => {
+    assert.ok(error instanceof LobbyLoginError);
+    assert.equal(error.message, '票證已使用過');
+    return true;
+  });
+  assert.equal(auth.created.length, 1);
+  const fresh = await sign(keys.privateKey, basePayload({ jti: 'jti-2' }));
+  const result = await lobbyLogin({ ticket: fresh }, { verifier: verifierFor(keys), auth, consumeTicket });
+  assert.equal(result.uid, 'lobby-user-123');
+});
+
+test('票證驗證失敗時不消耗 jti', async () => {
+  const keys = await makeKeys();
+  const consumeTicket = once();
+  const ticket = await sign(keys.privateKey, basePayload({ aud: 'memory' }));
+  await assert.rejects(lobbyLogin({ ticket }, { verifier: verifierFor(keys), auth: fakeAdminAuth(), consumeTicket }));
+  assert.equal(consumeTicket.seen.size, 0);
+});
 
 test('票證給別款遊戲：拒絕', () => rejects(basePayload({ aud: 'memory' }), '票證不是給這款遊戲的'));
 test('aud 陣列含本遊戲：接受', async () => {
@@ -160,11 +202,11 @@ test('找不到公鑰 kid：拒絕', async () => {
   await assert.rejects(verifierFor(keys).verify(ticket), /找不到對應的大廳公鑰/);
 });
 test('缺票證：拒絕', async () => {
-  await assert.rejects(lobbyLogin({}, { verifier: { verify: async () => ({}) }, auth: fakeAdminAuth() }), /缺少大廳票證/);
+  await assert.rejects(lobbyLogin({}, { verifier: { verify: async () => ({}) }, auth: fakeAdminAuth(), consumeTicket: once() }), /缺少大廳票證/);
 });
 test('驗證器丟出非票證錯誤：原樣拋出', async () => {
   const boom = new Error('boom');
-  await assert.rejects(lobbyLogin({ ticket: 'a.b.c' }, { verifier: { verify: async () => { throw boom; } }, auth: fakeAdminAuth() }), (error) => error === boom);
+  await assert.rejects(lobbyLogin({ ticket: 'a.b.c' }, { verifier: { verify: async () => { throw boom; } }, auth: fakeAdminAuth(), consumeTicket: once() }), (error) => error === boom);
 });
 
 test('取不到公鑰：回報連線失敗', async () => {
@@ -195,9 +237,9 @@ test('createLobbyVerifier 以 origin 當簽發者並去掉結尾斜線', async (
   });
   assert.equal(verifier.issuer, ISSUER);
   const account = await verifier.verify(await sign(keys.privateKey, basePayload()));
-  assert.deepEqual(account, { id: 'user-123', name: '王小明', email: 'ming@example.com', emailVerified: false });
+  assert.deepEqual(account, { id: 'user-123', name: '王小明', email: 'ming@example.com', emailVerified: false, jti: 'jti-1', exp: account.exp });
   const noName = await verifier.verify(await sign(keys.privateKey, basePayload({ name: '  ', email: '' })));
-  assert.deepEqual(noName, { id: 'user-123', name: '大廳玩家', email: null, emailVerified: false });
+  assert.deepEqual(noName, { id: 'user-123', name: '大廳玩家', email: null, emailVerified: false, jti: 'jti-1', exp: noName.exp });
 });
 
 test('playerNameFor：大廳 token 用伺服器記下的暱稱，其他登入用客戶端名字', () => {

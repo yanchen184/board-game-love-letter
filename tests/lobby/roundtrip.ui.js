@@ -51,9 +51,12 @@ async function shot(page, name) {
   await page.screenshot({ path: `${OUT}/${name}.png` });
 }
 
+/** iPhone 14 尺寸（390×844）的手機 context */
+const MOBILE = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true };
+
 /** 每位玩家一個獨立 browser context，大廳 cookie 與 Firebase 登入互不影響 */
-async function newPlayer(browser, errors) {
-  const context = await browser.newContext();
+async function newPlayer(browser, errors, options = {}) {
+  const context = await browser.newContext(options);
   await context.route((url) => !LOCAL.test(url.href), (route) => route.abort());
   await context.routeWebSocket((url) => !LOCAL.test(url.href), (ws) => ws.close());
   const page = await context.newPage();
@@ -93,10 +96,11 @@ async function enterWithLobby(page, user) {
   await waitLobbySettled(page);
 }
 
-/** 大廳進場動畫結束：頂部導航（含登出鈕）完整回到畫面內，側欄玩家統計完全顯示 */
+/** 大廳進場動畫結束：頂部導航（含登出鈕）完整回到畫面內，且頁面上沒有寫死的玩家統計 */
 async function waitLobbySettled(page) {
   await expect(page.locator('.lobby-header')).toBeInViewport({ ratio: 1, timeout: 15000 });
-  await expect(page.locator('.lobby-sidebar')).toHaveCSS('opacity', '1', { timeout: 15000 });
+  await expect(page.locator('.lobby-header')).toHaveCSS('opacity', '1', { timeout: 15000 });
+  await expect(page.getByText('玩家統計')).toHaveCount(0);
 }
 
 /** 從遊戲頁面用瀏覽器的大廳 cookie 讀大廳 API（跟遊戲 SDK 一樣走 CORS + credentials） */
@@ -224,12 +228,16 @@ test('大廳帳號登入、三人整場、伺服器權限、錯票與登出', as
   await enterWithLobby(a, ming);
   await shot(a, '04-lobby-signed-in');
 
-  // 2. 小花用大廳帳號，第三位用訪客
-  const b = await newPlayer(browser, errors);
+  // 2. 小花用手機（390px）以大廳帳號進入，第三位用訪客
+  const b = await newPlayer(browser, errors, MOBILE);
   await b.goto(`${LOBBY}/login.html`);
-  await registerOnLobby(b, hua);
+  await registerOnLobby(b, hua, 'm02-lobby-register-mobile');
   await b.goto(`${GAME}/`);
+  await expect(b.getByTestId('lobby-account-panel')).toHaveAttribute('data-status', 'signed-in');
+  await shot(b, 'm03-lobby-enter-button-mobile');
   await enterWithLobby(b, hua);
+  await shot(b, 'm04-lobby-signed-in-mobile');
+  expect(await b.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   const c = await newPlayer(browser, errors);
   await c.goto('/');
   await c.getByTestId('guest-login-button').click();
@@ -240,6 +248,7 @@ test('大廳帳號登入、三人整場、伺服器權限、錯票與登出', as
   await joinAndReady(b);
   await joinAndReady(c);
   await shot(a, '05-waiting-room');
+  await shot(b, 'm05-waiting-room-mobile');
   const [roomId] = Object.keys(await readLobby());
   const waiting = await readRoom(roomId);
   const byName = Object.fromEntries(Object.values(waiting.players).map((p) => [p.name, p.id]));
@@ -255,7 +264,9 @@ test('大廳帳號登入、三人整場、伺服器權限、錯票與登出', as
   await expect(a.getByRole('region', { name: '我的手牌' })).toBeVisible();
   await shot(a, '06-table-ming');
   await expect(b.getByRole('region', { name: '我的手牌' })).toBeVisible();
-  await shot(b, '07-table-hua');
+  await shot(b, 'm07-table-hua-mobile');
+  evidence.checks.mobileTableScrollWidth = await b.evaluate(() => document.documentElement.scrollWidth);
+  expect(evidence.checks.mobileTableScrollWidth).toBeLessThanOrEqual(390);
 
   const tokens = { ming: await lobbyIdToken(a), hua: await lobbyIdToken(b) };
   expect(tokens.ming.uid).toBe(evidence.uids.ming);
@@ -276,6 +287,7 @@ test('大廳帳號登入、三人整場、伺服器權限、錯票與登出', as
   expect(finished.gameState.players[finished.gameState.winner].score).toBe(5);
   for (const p of players) await expect(p.getByRole('dialog', { name: '遊戲結束' })).toBeVisible();
   await shot(a, '08-finished-ming');
+  await shot(b, 'm08-finished-hua-mobile');
   evidence.checks.game = {
     winner: finished.players[finished.gameState.winner].name,
     scores: Object.fromEntries(Object.entries(finished.gameState.players).map(([uid, p]) => [finished.players[uid].name, p.score])),
@@ -292,11 +304,13 @@ test('大廳帳號登入、三人整場、伺服器權限、錯票與登出', as
     writeStatus: await rtdb('PUT', `${base}/public/status`, tokens.hua.idToken, 'playing'),
     writeOwnName: await rtdb('PUT', `${base}/public/players/${tokens.hua.uid}/name`, tokens.hua.idToken, '改名'),
     writeLobby: await rtdb('PUT', `lobby/${roomId}`, tokens.hua.idToken, null),
+    readTickets: await rtdb('GET', 'lobbyTickets', tokens.hua.idToken),
+    writeTicket: await rtdb('PUT', 'lobbyTickets/forged', tokens.hua.idToken, 0),
   };
   const drawSignedOut = await callable('drawCard', { roomId });
   expect(access.readOwnHand.status).toBe(200);
   expect(access.readMemberPublic.status).toBe(200);
-  for (const key of ['readOtherHand', 'readSecret', 'readPublicSignedOut', 'writeStatus', 'writeOwnName', 'writeLobby']) {
+  for (const key of ['readOtherHand', 'readSecret', 'readPublicSignedOut', 'writeStatus', 'writeOwnName', 'writeLobby', 'readTickets', 'writeTicket']) {
     expect(access[key].status, key).toBe(401);
   }
   expect(drawSignedOut.body.error.status).toBe('UNAUTHENTICATED');
@@ -305,7 +319,7 @@ test('大廳帳號登入、三人整場、伺服器權限、錯票與登出', as
   expect(after.status).toBe('finished');
   expect(after.players[tokens.hua.uid].name).toBe(hua.name);
 
-  // 7. 錯票：試錯登入大廳後，把大廳回給遊戲的票證換成別款遊戲的、偽造帳號的、亂碼，各自被伺服器拒絕
+  // 7. 錯票：試錯登入大廳後，把大廳回給遊戲的票證換成別款遊戲的、偽造帳號的、亂碼、已用過的，各自被伺服器拒絕
   const m = await newPlayer(browser, errors);
   await m.goto(`${LOBBY}/login.html`);
   await registerOnLobby(m, mallory);
@@ -318,12 +332,19 @@ test('大廳帳號登入、三人整場、伺服器權限、錯票與登出', as
   expect(decode(header).alg).toBe('ES256');
   expect(claims.iss).toBe(LOBBY);
   expect(claims.aud).toBe('love-letter');
-  evidence.checks.ticket = { alg: decode(header).alg, kid: decode(header).kid ?? null, iss: claims.iss, aud: claims.aud, ttl: claims.exp - claims.iat };
+  expect(typeof claims.jti).toBe('string');
+  evidence.checks.ticket = { alg: decode(header).alg, kid: decode(header).kid ?? null, iss: claims.iss, aud: claims.aud, jti: Boolean(claims.jti), ttl: claims.exp - claims.iat };
+  const firstUse = await callable('lobbyLogin', { ticket: real.body.ticket });
+  expect(firstUse.status).toBe(200);
+  const consumed = await (await fetch(`${RTDB}/lobbyTickets.json?ns=${NAMESPACE}`, { headers: { Authorization: 'Bearer owner' } })).json();
+  evidence.checks.consumedTickets = Object.keys(consumed ?? {}).length;
+  expect(evidence.checks.consumedTickets).toBeGreaterThanOrEqual(1);
   const forged = `${header}.${encode({ ...decode(payload), sub: tokens.ming.uid.replace(/^lobby-/, '') })}.${signature}`;
   const wrong = [
     ['09-wrong-ticket-audience', chess.body.ticket, '票證不是給這款遊戲的'],
     ['10-wrong-ticket-forged', forged, '票證簽章無效'],
     ['11-wrong-ticket-garbage', 'not-a-ticket', '票證格式錯誤'],
+    ['11a-wrong-ticket-replayed', real.body.ticket, '票證已使用過'],
   ];
   evidence.checks.wrongTickets = [];
   for (const [name, ticket, message] of wrong) {

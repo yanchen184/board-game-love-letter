@@ -11,7 +11,7 @@ on:
       lobby_ref:
         description: game-lobby commit SHA
         required: true
-        default: 5d959d6822ca8355b05088b3e98921592ccdd600
+        default: ad2d1fa77020b15f1587f02e41aeaa2f62c9e449
 
 permissions:
   contents: read
@@ -22,7 +22,7 @@ concurrency:
 
 env:
   LOBBY_REPO: yanchen184/game-lobby
-  LOBBY_REF: ${{ inputs.lobby_ref || '5d959d6822ca8355b05088b3e98921592ccdd600' }}
+  LOBBY_REF: ${{ inputs.lobby_ref || 'ad2d1fa77020b15f1587f02e41aeaa2f62c9e449' }}
 
 jobs:
   roundtrip:

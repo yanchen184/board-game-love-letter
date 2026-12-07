@@ -9,7 +9,6 @@ import ActionError from '../game/ActionError';
 import CreateRoomModal from './CreateRoomModal';
 import DemoModeBanner from './DemoModeBanner';
 import LobbyHeader from './LobbyHeader';
-import PlayerStats from './PlayerStats';
 import RoomList from './RoomList';
 
 const GameLobby = ({ playerName, onJoinGame, onLogout }) => {
@@ -67,13 +66,7 @@ const GameLobby = ({ playerName, onJoinGame, onLogout }) => {
           duration: 0.5,
           stagger: 0.1,
           ease: 'back.out(1.7)',
-        }, '-=0.4')
-        .from('.lobby-sidebar', {
-          x: 100,
-          opacity: 0,
-          duration: 0.6,
-          ease: 'power3.out',
-        }, '-=0.3');
+        }, '-=0.4');
     }, rootRef);
 
     return () => {
@@ -134,17 +127,12 @@ const GameLobby = ({ playerName, onJoinGame, onLogout }) => {
       )}
 
       <div className="container mx-auto px-4 sm:px-6 py-8">
-        <div className="flex flex-col lg:flex-row gap-8">
-          <RoomList
-            rooms={rooms}
-            loading={loading}
-            onCreate={() => setShowCreateModal(true)}
-            onJoin={handleJoinRoom}
-          />
-          <div className="lobby-sidebar w-full lg:w-80">
-            <PlayerStats playerName={playerName} />
-          </div>
-        </div>
+        <RoomList
+          rooms={rooms}
+          loading={loading}
+          onCreate={() => setShowCreateModal(true)}
+          onJoin={handleJoinRoom}
+        />
       </div>
 
       <AnimatePresence>

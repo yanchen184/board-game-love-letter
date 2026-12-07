@@ -3,6 +3,7 @@
  * 規則邏輯與前端共用 src/services/online*.js，由 esbuild 打包進 lib/index.js。
  */
 
+import { createHash } from 'node:crypto';
 import { initializeApp } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 import { getDatabase } from 'firebase-admin/database';
@@ -90,10 +91,27 @@ async function mutateExisting(roomId, fn) {
 
 const setUserRoom = (uid, roomId) => db().ref(`users/${uid}/room`).set(roomId);
 
+/**
+ * 票證一次性消耗：lobbyTickets/{sha256(jti)} = exp。第一次寫入回傳 true，已存在回傳 false。
+ * 順手清掉過期紀錄（exp 已過的票證本來就會被驗證拒絕）。
+ */
+async function consumeTicket({ jti, exp }) {
+  const key = createHash('sha256').update(`jti:${jti}`).digest('hex');
+  const tickets = db().ref('lobbyTickets');
+  const result = await tickets.child(key).transaction((current) => (current === null ? exp : undefined), undefined, false);
+  const expired = await tickets.orderByValue().endAt(Math.floor(Date.now() / 1000) - 60).limitToFirst(50).get();
+  if (expired.exists()) {
+    const removals = {};
+    expired.forEach((child) => { removals[child.key] = null; });
+    await tickets.update(removals);
+  }
+  return result.committed;
+}
+
 export const lobbyLogin = onCall(async (request) => {
   lobbyVerifier ??= createLobbyVerifier(LOBBY_GAME_ID);
   try {
-    return await exchangeTicket(request.data, { verifier: lobbyVerifier, auth: getAuth() });
+    return await exchangeTicket(request.data, { verifier: lobbyVerifier, auth: getAuth(), consumeTicket });
   } catch (error) {
     if (error instanceof LobbyLoginError) throw new HttpsError('unauthenticated', error.message);
     throw error;
