@@ -4,8 +4,11 @@
  */
 
 import { initializeApp } from 'firebase-admin/app';
+import { getAuth } from 'firebase-admin/auth';
 import { getDatabase } from 'firebase-admin/database';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
+import { createLobbyVerifier } from './lobbyAuth.js';
+import { LobbyLoginError, lobbyLogin as exchangeTicket, playerNameFor } from './lobbyLogin.js';
 import {
   createRoomData, drawData, joinRoomData, leaveRoomData, playData, startGameData, toggleReadyData,
 } from '../../src/services/onlineRoom.js';
@@ -15,6 +18,8 @@ initializeApp();
 const db = () => getDatabase();
 
 const ROOM_ID = /^room_[A-Za-z0-9_-]{1,64}$/;
+const LOBBY_GAME_ID = 'love-letter';
+let lobbyVerifier = null;
 
 function requireUid(request) {
   const uid = request.auth?.uid;
@@ -85,9 +90,20 @@ async function mutateExisting(roomId, fn) {
 
 const setUserRoom = (uid, roomId) => db().ref(`users/${uid}/room`).set(roomId);
 
+export const lobbyLogin = onCall(async (request) => {
+  lobbyVerifier ??= createLobbyVerifier(LOBBY_GAME_ID);
+  try {
+    return await exchangeTicket(request.data, { verifier: lobbyVerifier, auth: getAuth() });
+  } catch (error) {
+    if (error instanceof LobbyLoginError) throw new HttpsError('unauthenticated', error.message);
+    throw error;
+  }
+});
+
 export const createRoom = onCall(async (request) => {
   const uid = requireUid(request);
-  const { roomName, maxPlayers, playerName } = request.data || {};
+  const { roomName, maxPlayers } = request.data || {};
+  const playerName = playerNameFor(request, request.data?.playerName);
   const roomId = `room_${Date.now()}_${Math.random().toString(36).slice(2, 11)}`;
   let room;
   try {
@@ -106,7 +122,7 @@ export const createRoom = onCall(async (request) => {
 export const joinRoom = onCall(async (request) => {
   const uid = requireUid(request);
   const roomId = requireRoomId(request.data?.roomId);
-  await mutateExisting(roomId, (room) => joinRoomData(room, uid, request.data?.playerName, Date.now()));
+  await mutateExisting(roomId, (room) => joinRoomData(room, uid, playerNameFor(request, request.data?.playerName), Date.now()));
   await setUserRoom(uid, roomId);
   return { roomId };
 });
