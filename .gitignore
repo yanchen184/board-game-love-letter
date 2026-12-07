@@ -63,3 +63,7 @@ __pycache__/
 .pytest_cache/
 *.egg-info/
 functions/lib/
+
+# Cloudflare Worker 靜態站
+.site/
+.wrangler/

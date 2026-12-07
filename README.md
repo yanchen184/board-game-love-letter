@@ -131,9 +131,22 @@ firebase emulators:exec --config tests/current-state/firebase.json --only auth,d
 npm run lint            # Check code quality
 npm run lint:fix        # Fix auto-fixable issues
 
-# Deployment
-npm run deploy          # Deploy to Firebase Hosting
+# Deployment（見下方「正式環境」）
+npm run deploy:site              # 前端：build 到 .site/ 並部署 Cloudflare Worker love.yanchen.app
+npm run firebase:deploy:backend  # 後端：Cloud Functions + Realtime Database 規則
 ```
+
+### 正式環境
+
+`https://love.yanchen.app`（Cloudflare Worker 靜態站）→ Firebase `love-letter-84713`（Cloud Functions + Realtime Database）→ 大廳 `https://game.yanchen.app` 驗票。
+
+| 部分 | 位置 | 部署 |
+|------|------|------|
+| 前端 | Cloudflare Worker `love-letter`，`wrangler.toml` | `npm run deploy:site`（需 `wrangler login`） |
+| 後端 | Firebase `love-letter-84713`，`firebase.json` | `npm --prefix functions ci && npm run firebase:deploy:backend`（需 Blaze 方案） |
+| 大廳登記 | `yanchen184/game-lobby` `src/games.json` 的 `love-letter` | `origins: ["https://love.yanchen.app"]` |
+
+大廳 session cookie 是 `SameSite=Lax; Domain=.yanchen.app`，前端必須在 `*.yanchen.app` 底下才能用大廳帳號登入；GitHub Pages（`deploy.yml`）那份只能訪客登入。
 
 Current behaviour, known gaps and how to run the emulator tests: [`openspec/baseline-report.md`](openspec/baseline-report.md).
 
@@ -189,7 +202,7 @@ This project is licensed under the MIT License - see the [LICENSE](LICENSE) file
 
 ## 🔗 Links
 
-- **Live Demo**: [To be deployed]
+- **Live**: https://love.yanchen.app
 - **Documentation**: See `docs/` folder
 - **Issue Tracker**: GitHub Issues
 - **Firebase Console**: [Your Firebase Project]

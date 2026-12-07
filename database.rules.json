@@ -5,6 +5,9 @@
     "lobby": {
       ".read": "auth != null"
     },
+    "lobbyTickets": {
+      ".indexOn": ".value"
+    },
     "games": {
       "$roomId": {
         "public": {

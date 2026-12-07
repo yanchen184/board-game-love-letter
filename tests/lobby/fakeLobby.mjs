@@ -151,7 +151,7 @@ async function api(req, res, url) {
       const user = userFor(token);
       if (!user) return send(res, 401, { error: '請先登入。' }, headers);
       const now = Math.floor(Date.now() / 1000);
-      const ticket = signTicket({ iss: ORIGIN, sub: user.id, aud, name: user.name, email: user.email, iat: now, exp: now + TICKET_TTL_SECONDS });
+      const ticket = signTicket({ iss: ORIGIN, sub: user.id, aud, jti: randomUUID(), name: user.name, email: user.email, iat: now, exp: now + TICKET_TTL_SECONDS });
       return send(res, 200, { ticket, expiresIn: TICKET_TTL_SECONDS }, headers);
     }
     default:
