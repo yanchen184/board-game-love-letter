@@ -14,7 +14,7 @@ export function chooseCard(values) {
   return 0;
 }
 
-const snapshot = (pages) => Promise.all(pages.map((p) => p.locator('body').innerText())).then((t) => t.join('\u0000'));
+const pageText = (page) => page.locator('body').innerText();
 
 async function act(page) {
   const draw = handRegion(page).getByRole('button', { name: '抽牌', exact: true });
@@ -47,18 +47,19 @@ export async function playToEnd(pages) {
   let actions = 0;
   let idleSince = Date.now();
   while (!(await finished()).every(Boolean)) {
-    const before = await snapshot(pages);
-    let acted = false;
+    let actor = null;
     for (const page of pages) {
+      const before = await pageText(page);
       if (await act(page)) {
-        acted = true;
+        actor = { page, before };
         break;
       }
     }
-    if (acted) {
+    if (actor) {
       actions += 1;
       idleSince = Date.now();
-      await expect.poll(() => snapshot(pages), { timeout: 15000 }).not.toBe(before);
+      // Reason: 等出手的那一頁自己更新；只等任一頁變動時，出手頁可能還顯示舊的「抽牌」鈕而再點一次
+      await expect.poll(() => pageText(actor.page), { timeout: 15000 }).not.toBe(actor.before);
     } else {
       expect(Date.now() - idleSince, '沒有任何頁面可以操作').toBeLessThan(20000);
       await pages[0].waitForTimeout(250);
