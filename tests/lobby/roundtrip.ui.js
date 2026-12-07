@@ -20,6 +20,8 @@ const RUN = Date.now().toString(36);
 const PASSWORD = 'love-letter-2026';
 /** 只放行本機：遊戲（localhost:5298）、大廳（localhost:8797）與模擬器（127.0.0.1） */
 const LOCAL = /^(https?|wss?):\/\/(127\.0\.0\.1|localhost)[:/]/;
+// game-lobby Worker 會把 /login.html 307 轉到 /login；測試大廳直接回 /login.html
+const LOBBY_LOGIN_PAGE = new RegExp(`^${LOBBY}/login(\\.html)?(\\?|$)`);
 const LOBBY_LABEL = LOBBY_MODE === 'real' ? 'game-lobby Worker（wrangler dev）' : '測試大廳';
 
 const account = (name, tag) => ({ name, email: `${tag}-${RUN}@example.test` });
@@ -61,7 +63,7 @@ async function newPlayer(browser, errors) {
 
 /** 大廳登入頁註冊；測試大廳和正式大廳一樣只導回同源或 *.yanchen.app，所以本機會停在大廳首頁 */
 async function registerOnLobby(page, user, shotName) {
-  await expect(page).toHaveURL(/\/login\.html/);
+  await expect(page).toHaveURL(LOBBY_LOGIN_PAGE);
   await page.locator('#tab-register').click();
   const form = page.locator('#form-register');
   await form.locator('input[name=name]').fill(user.name);
@@ -73,7 +75,7 @@ async function registerOnLobby(page, user, shotName) {
 }
 
 async function loginOnLobby(page, user) {
-  await expect(page).toHaveURL(/\/login\.html/);
+  await expect(page).toHaveURL(LOBBY_LOGIN_PAGE);
   const form = page.locator('#form-login');
   await form.locator('input[name=email]').fill(user.email);
   await form.locator('input[name=password]').fill(PASSWORD);
