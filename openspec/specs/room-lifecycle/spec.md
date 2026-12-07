@@ -2,54 +2,45 @@
 
 ## Purpose
 
-房間的建立、加入、準備、開始與離開（`GameRoomService`）。本檔描述目前行為；名稱以「缺口」開頭的需求是已知錯誤，不是目標，修正時應改寫。
+房間的建立、加入、準備、開始與離開。客戶端經 WebSocket 送 `CREATE_ROOM`、`JOIN_ROOM`、`TOGGLE_READY`、`START_GAME`、`LEAVE_ROOM`，Durable Object `LoveHub`（`worker/loveServer.js`）以 `src/services/onlineRoom.js` 的純函式結算，房間存在 DO storage 的 `room:<roomId>`，玩家所在房間存在 `user:<uid>`。每次變更後推播 `TABLE` 給觀看該房的成員、推播 `LOBBY` 給所有已登入的連線。本檔描述目前行為；名稱以「缺口」開頭的需求是已知錯誤，不是目標，修正時應改寫。
 
 ## Requirements
 
 ### Requirement: 開始遊戲條件
 
-系統 SHALL 在全員準備後只讓房主開始遊戲，開始後不再接受加入。
+系統 SHALL 在全員準備後只讓房主開始遊戲，開始後不再接受加入或切換準備。
 
 #### Scenario: 兩人開始遊戲（ROOM-1）
 
-- **WHEN** 第二位玩家準備後由房主開始
-- **THEN** 房間變成遊戲中；準備前開始、非房主開始、開始後加入都被拒絕
+- **WHEN** 第二位玩家加入後，先由非房主開始、再由房主在對方準備前開始，最後對方準備後由房主開始
+- **THEN** 前兩次分別回傳「只有房主可以開始遊戲」「所有玩家都必須準備」，第三次房間變成遊戲中；之後加入回傳「遊戲進行中，無法加入」
 
 ### Requirement: 人數下限
 
-系統 SHALL 拒絕少於兩人的開局。
+系統 SHALL 拒絕少於兩人的開局，並拒絕 2 到 4 人以外的房間人數設定。
 
 #### Scenario: 一人開始（ROOM-2）
 
-- **WHEN** 房內只有房主時開始遊戲
-- **THEN** 操作被拒絕
+- **WHEN** 房內只有房主時開始遊戲；或建房時人數填 1、5、2.5 或非數字
+- **THEN** 前者回傳「至少需要 2 名玩家」，後者回傳「玩家人數需為 2 到 4 人」
 
 ### Requirement: 加入限制
 
-系統 SHALL 拒絕加入已滿或不存在的房間。
+系統 SHALL 拒絕加入已滿、不存在或房間 ID 格式不符的房間；已在房內的玩家重複加入 SHALL 不改變房間。
 
 #### Scenario: 加入已滿或不存在的房間（ROOM-3）
 
-- **WHEN** 玩家加入已滿的房間，或不存在的房間
-- **THEN** 兩者都被拒絕
+- **WHEN** 玩家加入已滿的房間、`room_nope`，或 `../x`
+- **THEN** 依序回傳「房間已滿」「房間不存在」「房間不存在」
 
-### Requirement: 服務建立的房間
+### Requirement: 建立房間
 
-`GameRoomService.createRoom` SHALL 同時寫入 `host` 與 `hostId`，房間通過資料庫規則並可被加入。
+`CREATE_ROOM` SHALL 建立等待中的房間，`host`、`hostId` 都是建立者，建立者已入座並已準備；玩家名稱 SHALL 取自大廳票證，不採用客戶端送來的名字；房名空白 SHALL 被拒絕。
 
-#### Scenario: 用服務建立房間（ROOM-4）
+#### Scenario: 建立房間（ROOM-4）
 
-- **WHEN** 已登入的玩家呼叫 `createRoom`，另一位玩家加入
-- **THEN** 房間為等待中，`host`、`hostId` 皆為建立者，房內兩人
-
-### Requirement: 只有 host 的房間
-
-系統 SHALL 以 `hostId` 或 `host` 任一判斷房主。
-
-#### Scenario: 只有 host 的房間（ROOM-5）
-
-- **WHEN** 房間只有 `host`，房主開始遊戲
-- **THEN** 開始成功
+- **WHEN** 已登入的玩家送出 `CREATE_ROOM`，並附上 `playerName: '冒名'`
+- **THEN** 房間為等待中，`host`、`hostId` 皆為建立者，座位名稱是大廳暱稱；其他已登入玩家收到的大廳列表出現這間房
 
 ### Requirement: 房主交接
 
@@ -57,29 +48,71 @@
 
 #### Scenario: 房主離開等待室（ROOM-6）
 
-- **WHEN** 房主離開
-- **THEN** `host` 與 `hostId` 都變成最早加入的玩家，新房主可以開始
+- **WHEN** 房主離開，房內還有較早與較晚加入的兩位玩家
+- **THEN** `host` 與 `hostId` 都變成較早加入的玩家，他標為房主並已準備
 
 ### Requirement: 中途離開
 
-輪到的玩家中途離開後，系統 SHALL 把該玩家移出牌局並輪到下一位；只剩一人時該玩家贏得整場。
+玩家在牌局中離開時，系統 SHALL 把該玩家移出牌局；兩人局有人離開時 SHALL 由另一人贏得整場，房間變成已結束。
 
-#### Scenario: 輪到時離開（ROOM-7）
+#### Scenario: 兩人局離開（ROOM-7）
 
-- **WHEN** 三人局中輪到的玩家離開，下一位玩家抽牌
-- **THEN** 抽牌成功
+- **WHEN** 兩人局開始後其中一人離開
+- **THEN** 房間狀態變成 `finished`
+
+### Requirement: 一次只坐一間房
+
+玩家還坐在未結束的房間時，系統 SHALL 拒絕他建立或加入另一間房；離開或原房間結束後 SHALL 允許。
+
+#### Scenario: 已在別的房間（ROOM-8）
+
+- **WHEN** 坐在等待中房間的玩家建立新房或加入別間
+- **THEN** 回傳「你已在其他房間中，請先離開」；原房間結束後加入別間成功，`user:<uid>` 改成新房間
+
+### Requirement: 最後一人離開
+
+最後一位玩家離開時，系統 SHALL 刪除 `room:<roomId>` 並清掉該玩家的 `user:<uid>`；非成員離開 SHALL 不改變房間。
+
+#### Scenario: 房間清空（ROOM-9）
+
+- **WHEN** 只有房主的房間，房主送出 `LEAVE_ROOM`
+- **THEN** DO storage 不再有該房間與該玩家的所在房間
+
+### Requirement: 只有成員能操作
+
+非成員對房間切換準備或出牌時，系統 SHALL 回傳「你不在這個房間」；牌局尚未開始時出牌 SHALL 回傳「遊戲尚未開始」。
+
+#### Scenario: 非成員操作（ROOM-10）
+
+- **WHEN** 非成員切換準備或出牌；成員在等待中出牌
+- **THEN** 前者回傳「你不在這個房間」，後者回傳「遊戲尚未開始」
 
 ## Evidence and limits
 
 | 需求 | 條件 | 測試檔 | 測試名稱 | 狀態 |
 |---|---|---|---|---|
-| 開始遊戲條件 | ROOM-1 | `tests/current-state/rooms.check.js` | 加入、準備後房主可以開始遊戲 | 通過 |
-| 人數下限 | ROOM-2 | `tests/current-state/rooms.check.js` | 少於兩人不能開始 | 通過 |
-| 加入限制 | ROOM-3 | `tests/current-state/rooms.check.js` | 房間不存在或已滿時不能加入 | 通過 |
-| 服務建立的房間 | ROOM-4 | `tests/current-state/rooms.check.js` | GameRoomService 建立的房間通過資料庫規則，其他人可以加入 | 通過 |
-| 只有 host 的房間 | ROOM-5 | `tests/current-state/rooms.check.js` | 只寫 host 的大廳房間，房主仍可以開始遊戲 | 通過 |
-| 房主交接 | ROOM-6 | `tests/current-state/rooms.check.js` | 房主離開等待室後由最早加入的玩家接任 | 通過 |
-| 中途離開 | ROOM-7 | `tests/current-state/rooms.check.js` | 輪到的玩家中途離開後，輪到下一位 | 通過 |
+| 開始遊戲條件 | ROOM-1 | `src/__tests__/onlineRoom.test.js` | requires host, 2+ players and everyone ready | 通過 |
+| 開始遊戲條件 | ROOM-1 | `src/__tests__/onlineRoom.test.js` | rejects a full or started room | 通過 |
+| 開始遊戲條件 | ROOM-1 | `src/__tests__/onlineRoom.test.js` | only lets members toggle while waiting | 通過 |
+| 開始遊戲條件 | ROOM-1 | `worker/test/loveServer.test.js` | 規則錯誤回傳原因：非房主不能開始 | 通過 |
+| 人數下限 | ROOM-2 | `src/__tests__/onlineRoom.test.js` | requires host, 2+ players and everyone ready | 通過 |
+| 人數下限 | ROOM-2 | `src/__tests__/onlineRoom.test.js` | rejects player count %s | 通過 |
+| 加入限制 | ROOM-3 | `src/__tests__/onlineRoom.test.js` | rejects a full or started room | 通過 |
+| 加入限制 | ROOM-3 | `src/__tests__/onlineRoom.test.js` | seats a new player as not ready and is idempotent | 通過 |
+| 加入限制 | ROOM-3 | `worker/test/loveServer.test.js` | 房間 ID 格式不符或不存在都回「房間不存在」 | 通過 |
+| 建立房間 | ROOM-4 | `src/__tests__/onlineRoom.test.js` | creates a waiting room with the host seated and ready | 通過 |
+| 建立房間 | ROOM-4 | `src/__tests__/onlineRoom.test.js` | rejects a blank room name and defaults a blank player name | 通過 |
+| 建立房間 | ROOM-4 | `worker/test/loveServer.test.js` | 建房用大廳暱稱，不採用客戶端送來的名字；大廳列表即時更新 | 通過 |
+| 房主交接 | ROOM-6 | `src/__tests__/onlineRoom.test.js` | hands host to the earliest remaining player | 通過 |
+| 中途離開 | ROOM-7 | `src/__tests__/onlineRoom.test.js` | ends a 2-player game when one player leaves | 通過 |
+| 一次只坐一間房 | ROOM-8 | `worker/test/loveServer.test.js` | 還坐在未結束的房間時不能建房或加入別間；離開或房間結束後可以 | 通過 |
+| 一次只坐一間房 | ROOM-8 | `tests/lobby/roundtrip.ui.js` | 大廳帳號登入、兩人整場（桌機 1440＋手機 390）、伺服器權限、錯票與登出 | 通過（測試大廳） |
+| 最後一人離開 | ROOM-9 | `worker/test/loveServer.test.js` | 最後一人離開時刪除房間並清掉所在房間 | 通過 |
+| 最後一人離開 | ROOM-9 | `src/__tests__/onlineRoom.test.js` | returns null when the last player leaves and ignores non-members | 通過 |
+| 只有成員能操作 | ROOM-10 | `src/__tests__/onlineRoom.test.js` | only lets members toggle while waiting | 通過 |
+| 只有成員能操作 | ROOM-10 | `src/__tests__/onlineRoom.test.js` | rejects non-members and games that have not started | 通過 |
 
-- ROOM-5 由測試移除 `hostId`，模擬只寫 `host` 的房間。
-- 同時加入與斷線處理沒有測試。
+- 「通過」為本次 `npx vitest run` 的結果（22 個測試檔、431 個測試全數通過）；roundtrip 為本機對測試大廳跑的結果（1 passed，1.2 分鐘）。
+- ROOM-5（只寫 `host` 的舊房間）已撤銷：房間只能經 `CREATE_ROOM` 建立，`createRoomData` 一定同時寫 `host` 與 `hostId`。`hostOf` 仍以 `host ?? hostId` 判斷房主。
+- 三人以上的局輪到者離開後換下一位，見 PLAY-21。
+- 同時加入（CONC-1）沒有測試；斷線不會讓玩家離開房間，只在畫面標示離線（SEC-6）。

@@ -6,14 +6,14 @@
 
 ## Requirements
 
-### Requirement: 訪客登入
+### Requirement: 大廳帳號登入
 
-訪客登入後，系統 SHALL 顯示大廳。
+登入頁 SHALL 只提供「登入遊戲王大廳」，沒有訪客登入與帳密表單；登入後顯示大廳。
 
-#### Scenario: 訪客登入（UI-1）
+#### Scenario: 大廳帳號登入（UI-1）
 
-- **WHEN** 使用者點訪客登入
-- **THEN** 進入大廳
+- **WHEN** 使用者在登入頁點「登入遊戲王大廳」並在大廳登入
+- **THEN** 回到遊戲後以大廳帳號進入大廳，畫面沒有訪客登入鈕
 
 ### Requirement: 創建房間
 
@@ -22,7 +22,7 @@
 #### Scenario: 創建房間（UI-2）
 
 - **WHEN** 玩家填寫房間名稱並送出
-- **THEN** 資料庫有 1 個等待中的房間，房主為該玩家，畫面進入等待室
+- **THEN** 伺服器有 1 個等待中的房間，房主為該玩家，畫面進入等待室
 
 ### Requirement: 加入房間
 
@@ -67,7 +67,7 @@
 #### Scenario: 整場遊戲（UI-7）
 
 - **WHEN** 兩位玩家建房、加入、開局並持續出牌
-- **THEN** 勝者拿到 7 枚代幣，兩人都看到結算畫面；返回大廳後房間被移除
+- **THEN** 勝者拿到 7 枚代幣，兩人都看到結算畫面
 
 ### Requirement: 三到四人對局
 
@@ -94,7 +94,7 @@
 
 ### Requirement: 斷線重連
 
-玩家重新整理、關閉分頁或斷網後 SHALL 能回到牌桌，對手看得到離線與恢復。
+玩家重新整理、關閉分頁或斷網後 SHALL 能回到牌桌，對手看得到離線與恢復；連線中斷時畫面 SHALL 提示重連中或離線。
 
 #### Scenario: 重連（UI-11）
 
@@ -108,7 +108,7 @@
 #### Scenario: 牧師看牌（UI-12）
 
 - **WHEN** 房主打出牧師指定對手，對手出一回合後房主抽牌
-- **THEN** 房主看到「你看到 Guest 的手牌：國王」，對手畫面只有「Host 查看了 Guest 的手牌」；房主抽牌後提示消失，資料庫沒有任何 `peek`
+- **THEN** 房主看到「你看到 Guest 的手牌：國王」，對手畫面只有「Host 查看了 Guest 的手牌」；房主抽牌後提示消失
 
 ### Requirement: 大廳進場動畫
 
@@ -123,20 +123,19 @@
 
 | 需求 | 條件 | 測試檔 | 測試名稱 | 狀態 |
 |---|---|---|---|---|
-| 訪客登入 | UI-1 | `tests/current-state/flow.ui.js` | 訪客登入後進入大廳 | 通過 |
-| 創建房間 | UI-2 | `tests/current-state/flow.ui.js` | 送出創建房間後建立房間並進入等待室 | 通過 |
-| 加入房間 | UI-3 | `tests/current-state/flow.ui.js` | 點「加入遊戲」會加入房間並進入等待室 | 通過 |
-| 開始遊戲 | UI-4 | `tests/current-state/flow.ui.js` | 準備後開始遊戲，兩位玩家都看到牌桌與手牌 | 通過 |
-| 對手存活狀態 | UI-5 | `tests/current-state/flow.ui.js` | 對手的存活狀態依 isAlive 顯示 | 通過 |
-| 衛兵出牌畫面 | UI-6 | `tests/current-state/flow.ui.js` | 衛兵出牌：選目標、猜牌後淘汰對手 | 通過 |
-| 完整對局 | UI-7 | `tests/current-state/flow.ui.js` | 兩位玩家從大廳建房、加入、開局，打到整場結算 | 通過 |
-| 三到四人對局 | UI-8 | `tests/current-state/multi.ui.js` | 三人從大廳開局並打到整場結算（5 枚代幣） | 通過 |
-| 三到四人對局 | UI-9 | `tests/current-state/multi.ui.js` | 四人從大廳開局並打到整場結算（4 枚代幣） | 通過 |
-| 手機尺寸 | UI-10 | `tests/current-state/multi.ui.js` | 手機 390×844：大廳、等待室、牌桌無水平捲動且可用觸控出牌 | 通過 |
-| 斷線重連 | UI-11 | `tests/current-state/multi.ui.js` | 斷線重連：重新整理與關閉分頁後回到牌桌，對手看到離線與恢復 | 通過 |
-| 牧師看牌畫面 | UI-12 | `tests/current-state/flow.ui.js` | 牧師看牌只顯示給出牌者，到自己下一回合抽牌時消失 | 通過 |
-| 大廳進場動畫 | UI-13 | `tests/lobby/roundtrip.ui.js` | 大廳帳號登入、三人整場、伺服器權限、錯票與登出 | 通過 |
+| 大廳帳號登入 | UI-1 | `tests/lobby/roundtrip.ui.js`、`src/__tests__/LoginPage.test.jsx` | 大廳帳號登入、兩人整場（桌機 1440＋手機 390）、伺服器權限、錯票與登出；沒有訪客登入與帳密表單 | 通過 |
+| 創建房間 | UI-2 | `tests/lobby/roundtrip.ui.js`、`src/__tests__/components.test.jsx` | 同上（步驟 3）；送出時帶入去除空白的房名與人數 | 通過 |
+| 加入房間 | UI-3 | `tests/lobby/roundtrip.ui.js`、`src/__tests__/components.test.jsx` | 同上（步驟 3）；等待中的房間可以加入、滿房時不能加入 | 通過 |
+| 開始遊戲 | UI-4 | `tests/lobby/roundtrip.ui.js` | 同上（步驟 4） | 通過 |
+| 對手存活狀態 | UI-5 | `src/__tests__/PlayerArea.test.jsx` | 離線時顯示離線，淘汰時顯示已淘汰 | 通過 |
+| 衛兵出牌畫面 | UI-6 | `src/__tests__/components.test.jsx` | 衛兵要選目標與 2~8 的猜測才能打出 | 通過（只測元件，未測淘汰後的計分畫面） |
+| 完整對局 | UI-7 | `tests/lobby/roundtrip.ui.js` | 同上（步驟 5） | 通過 |
+| 三到四人對局 | UI-8 | — | — | 未覆蓋（舊 emulator 測試已隨 Firebase 移除） |
+| 三到四人對局 | UI-9 | — | — | 未覆蓋（舊 emulator 測試已隨 Firebase 移除） |
+| 手機尺寸 | UI-10 | `tests/lobby/roundtrip.ui.js` | 同上（小花用 390 寬手機打完整場，檢查 scrollWidth） | 通過 |
+| 斷線重連 | UI-11 | `src/__tests__/ConnectionBanner.test.jsx`、`src/__tests__/useRestoreSession.test.jsx`、`src/__tests__/PlayerArea.test.jsx` | 斷線重連與離線時提示；已登入大廳時還原登入並帶回所在房間；離線時顯示離線 | 部分（E2E 未覆蓋重新整理與斷網） |
+| 牧師看牌畫面 | UI-12 | — | — | 未覆蓋（舊 emulator 測試已隨 Firebase 移除） |
+| 大廳進場動畫 | UI-13 | `tests/lobby/roundtrip.ui.js` | 同上（步驟 8，返回大廳後點登出） | 通過 |
 
-- UI-5、UI-6、UI-12 由測試頁直接寫入指定牌局，再開啟正式的牌桌元件；UI-2、3、4、7 從大廳操作。
-- 桌面測 1440×900 的 Chrome；手機只測 Chromium 模擬的 390×844 觸控，沒有實機。
-- UI-11 的斷網用 Playwright `setOffline` 模擬。
+- `tests/lobby/roundtrip.ui.js` 以本機 `wrangler dev` 跑大廳與情書 Worker：阿明用 1440×900、小花用 390×844，只用畫面操作打完整場。
+- 手機只測 Chromium 模擬的 390×844，沒有實機。
