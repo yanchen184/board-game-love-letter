@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import { beforeEach, describe, it } from 'vitest';
 import { createLobbyVerifier } from '../lobbyTicket.js';
-import { MAX_MESSAGE_BYTES, createLoveServer } from '../loveServer.js';
+import {
+  AUTH_TIMEOUT_MS, FINISHED_ROOM_TTL_MS, IDLE_ROOM_TTL_MS, MAX_MESSAGE_BYTES, RATE_BURST, createLoveServer,
+} from '../loveServer.js';
 import { ISSUER, claims, createSigner, nowSeconds } from './tickets.js';
 
 const signer = await createSigner();
@@ -33,17 +35,20 @@ function harness() {
   };
   let seq = 0;
   let roll = 0;
+  let clock = Date.now();
   const server = createLoveServer({
     storage,
     sockets,
+    now: () => clock,
     verify: createLobbyVerifier({ origin: ISSUER, fetcher: async () => ({ ok: true, json: async () => ({ keys: [signer.jwk] }) }) }),
     random: () => {
       roll = (roll + 0.137) % 1;
       return roll;
     },
   });
+  const advance = (ms) => { clock += ms; };
   const connect = () => {
-    const ws = { open: true, session: null, inbox: [] };
+    const ws = { open: true, session: { connectedAt: clock }, inbox: [] };
     conns.push(ws);
     return ws;
   };
@@ -64,7 +69,7 @@ function harness() {
     ws.open = false;
     await server.disconnect(ws, ws.session);
   };
-  return { storage, server, connect, request, login, lastTable, close };
+  return { storage, server, connect, request, login, lastTable, close, advance };
 }
 
 describe('loveServer 登入', () => {
@@ -214,5 +219,67 @@ describe('loveServer 房間與牌局', () => {
 
   it('不支援的操作拒絕', async () => {
     assert.equal((await h.request(a, 'DELETE_EVERYTHING')).error, '不支援的操作');
+  });
+});
+
+describe('loveServer 資源限制', () => {
+  let h;
+  beforeEach(() => { h = harness(); });
+
+  it('只收文字訊息，二進位訊息關閉連線', async () => {
+    const ws = h.connect();
+    await h.server.receive(ws, ws.session, new Uint8Array([123, 125]));
+    assert.equal(ws.closeCode, 1003);
+  });
+
+  it('訊息大小以位元組計算', async () => {
+    const ws = h.connect();
+    const text = JSON.stringify({ type: 'PING', pad: '情'.repeat(Math.ceil(MAX_MESSAGE_BYTES / 3)) });
+    assert.ok(text.length < MAX_MESSAGE_BYTES);
+    await h.server.receive(ws, ws.session, text);
+    assert.equal(ws.closeCode, 1009);
+  });
+
+  it('短時間內超過額度的操作被拒絕', async () => {
+    const ws = await h.login('user-a');
+    const replies = [];
+    for (let i = 0; i < RATE_BURST + 1; i += 1) replies.push(await h.request(ws, 'WATCH', { roomId: null }));
+    assert.equal(replies.at(-1).error, '操作太頻繁，請稍後再試');
+    h.advance(1000);
+    assert.equal((await h.request(ws, 'WATCH', { roomId: null })).ok, true);
+  });
+
+  it('逾時未登入的連線被關閉，已登入的保留', async () => {
+    const idle = h.connect();
+    const ws = await h.login('user-a');
+    h.advance(AUTH_TIMEOUT_MS + 1);
+    assert.equal(await h.server.sweep(), true);
+    assert.equal(idle.closeCode, 4408);
+    assert.equal(ws.open, true);
+  });
+
+  it('沒人在線且閒置過久的房間被刪除，並清掉玩家所在房間', async () => {
+    const ws = await h.login('user-a');
+    const { roomId } = (await h.request(ws, 'CREATE_ROOM', { roomName: '桌', maxPlayers: 2 })).data;
+    h.advance(IDLE_ROOM_TTL_MS + 1);
+    await h.server.sweep();
+    assert.ok(await h.storage.get(`room:${roomId}`), '有人在線時不刪');
+    await h.close(ws);
+    assert.equal(await h.server.sweep(), false);
+    assert.equal(await h.storage.get(`room:${roomId}`), undefined);
+    assert.equal(await h.storage.get('user:lobby-user-a'), undefined);
+  });
+
+  it('結束的房間過一段時間後刪除，即使玩家還在線', async () => {
+    const ws = await h.login('user-a');
+    const { roomId } = (await h.request(ws, 'CREATE_ROOM', { roomName: '桌', maxPlayers: 2 })).data;
+    const room = await h.storage.get(`room:${roomId}`);
+    await h.storage.put(`room:${roomId}`, { ...room, status: 'finished', finishedAt: room.createdAt });
+    await h.server.sweep();
+    assert.ok(await h.storage.get(`room:${roomId}`));
+    h.advance(FINISHED_ROOM_TTL_MS + 1);
+    await h.server.sweep();
+    assert.equal(await h.storage.get(`room:${roomId}`), undefined);
+    assert.ok(ws.inbox.filter((m) => m.type === 'LOBBY').at(-1).rooms.every((r) => r.id !== roomId));
   });
 });

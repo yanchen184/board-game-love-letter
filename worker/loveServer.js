@@ -14,6 +14,11 @@ export const LOBBY_UID_PREFIX = 'lobby-';
 export const MAX_MESSAGE_BYTES = 4096;
 const ROOM_ID = /^room_[A-Za-z0-9_-]{1,64}$/;
 const JTI_CLEANUP_BATCH = 100;
+export const AUTH_TIMEOUT_MS = 30_000;
+export const FINISHED_ROOM_TTL_MS = 10 * 60_000;
+export const IDLE_ROOM_TTL_MS = 30 * 60_000;
+export const RATE_BURST = 20;
+export const RATE_PER_SECOND = 10;
 
 const roomKey = (roomId) => `room:${roomId}`;
 const userKey = (uid) => `user:${uid}`;
@@ -21,6 +26,9 @@ const jtiKey = (jti) => `jti:${jti}`;
 
 /** 給玩家看的錯誤；其他例外只回通用訊息 */
 export class RequestError extends Error {}
+
+/** 規則引擎用一般 Error 表示不合規則的操作；TypeError 等程式錯誤不轉給玩家 */
+const toRequestError = (error) => (error?.constructor === Error ? new RequestError(error.message) : error);
 
 function requireRoomId(value) {
   if (typeof value !== 'string' || !ROOM_ID.test(value)) throw new RequestError('房間不存在');
@@ -42,6 +50,7 @@ const optionalInt = (value) => (Number.isInteger(value) ? value : null);
  */
 export function createLoveServer({ storage, sockets, verify, now = () => Date.now(), random = Math.random }) {
   const closing = new Set();
+  const buckets = new WeakMap();
   const authed = () => sockets.all().filter(({ ws, session }) => !closing.has(ws) && session?.uid);
   const onlineUids = () => new Set(authed().map(({ session }) => session.uid));
 
@@ -93,12 +102,13 @@ export function createLoveServer({ storage, sockets, verify, now = () => Date.no
     try {
       next = apply(current);
     } catch (error) {
-      throw new RequestError(error.message);
+      throw toRequestError(error);
     }
+    if (next === current) return current;
     if (next === null) {
       await storage.delete(roomKey(roomId));
     } else {
-      next = { ...next, version: (next.version ?? 0) + 1 };
+      next = { ...next, version: (next.version ?? 0) + 1, touchedAt: now() };
       await storage.put(roomKey(roomId), next);
     }
     await pushTable(roomId, next);
@@ -193,7 +203,7 @@ export function createLoveServer({ storage, sockets, verify, now = () => Date.no
     try {
       return createRoomData(input);
     } catch (error) {
-      throw new RequestError(error.message);
+      throw toRequestError(error);
     }
   }
 
@@ -217,15 +227,28 @@ export function createLoveServer({ storage, sockets, verify, now = () => Date.no
     return action(session, data);
   }
 
+  /** 每條連線的 token bucket；超過時回 false */
+  function takeToken(ws) {
+    const at = now();
+    const bucket = buckets.get(ws) ?? { tokens: RATE_BURST, at };
+    const tokens = Math.min(RATE_BURST, bucket.tokens + ((at - bucket.at) / 1000) * RATE_PER_SECOND);
+    const allowed = tokens >= 1;
+    buckets.set(ws, { tokens: allowed ? tokens - 1 : tokens, at });
+    return allowed;
+  }
+
   async function receive(ws, session, raw) {
-    const text = typeof raw === 'string' ? raw : new TextDecoder().decode(raw);
-    if (text.length > MAX_MESSAGE_BYTES) {
+    if (typeof raw !== 'string') {
+      sockets.close(ws, 1003, 'text messages only');
+      return;
+    }
+    if (new TextEncoder().encode(raw).byteLength > MAX_MESSAGE_BYTES) {
       sockets.close(ws, 1009, 'message too large');
       return;
     }
     let message;
     try {
-      message = JSON.parse(text);
+      message = JSON.parse(raw);
     } catch {
       return;
     }
@@ -235,6 +258,10 @@ export function createLoveServer({ storage, sockets, verify, now = () => Date.no
       return;
     }
     const { id } = message;
+    if (!takeToken(ws)) {
+      sockets.send(ws, { type: 'REPLY', id, ok: false, error: '操作太頻繁，請稍後再試' });
+      return;
+    }
     try {
       const data = await handle(ws, session, message);
       sockets.send(ws, { type: 'REPLY', id, ok: true, data });
@@ -258,5 +285,36 @@ export function createLoveServer({ storage, sockets, verify, now = () => Date.no
     }
   }
 
-  return { receive, disconnect };
+  /** 房間最後一次異動時間；舊資料沒有 touchedAt 時用建立時間 */
+  const touchedAt = (room) => room.touchedAt ?? room.finishedAt ?? room.createdAt ?? 0;
+
+  function isStale(room, online, at) {
+    if (room.status === 'finished') return at - (room.finishedAt ?? touchedAt(room)) > FINISHED_ROOM_TTL_MS;
+    const anyoneOnline = Object.keys(room.players ?? {}).some((uid) => online.has(uid));
+    return !anyoneOnline && at - touchedAt(room) > IDLE_ROOM_TTL_MS;
+  }
+
+  /**
+   * 定期清理（DO alarm 呼叫）：關掉逾時未登入的連線；刪除結束超過 10 分鐘、或沒人在線且 30 分鐘沒動的房間。
+   * @returns {Promise<boolean>} 還有連線或房間時回 true，表示要再排下一次
+   */
+  async function sweep() {
+    const at = now();
+    sockets.all()
+      .filter(({ session }) => !session?.uid && at - (session?.connectedAt ?? 0) > AUTH_TIMEOUT_MS)
+      .forEach(({ ws }) => sockets.close(ws, 4408, 'auth timeout'));
+    const online = onlineUids();
+    const rooms = [...(await storage.list({ prefix: 'room:' }))];
+    const stale = rooms.filter(([, room]) => isStale(room, online, at));
+    for (const [key, room] of stale) {
+      const roomId = key.slice('room:'.length);
+      await storage.delete(key);
+      for (const uid of Object.keys(room.players ?? {})) await clearUserRoom(uid, roomId);
+      await pushTable(roomId, null);
+    }
+    if (stale.length) await pushLobby();
+    return sockets.all().length > 0 || rooms.length > stale.length;
+  }
+
+  return { receive, disconnect, sweep };
 }
