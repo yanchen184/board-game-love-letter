@@ -1,9 +1,26 @@
 name = "love-letter"
+main = "worker/index.js"
 compatibility_date = "2026-11-01"
 account_id = "b6ff8eae4c9ac9505440257f3d0a0bfe"
 workers_dev = false
 routes = [{ pattern = "love.yanchen.app", custom_domain = true }]
 
+[vars]
+LOBBY_ORIGIN = "https://game.yanchen.app"
+
 [assets]
 directory = "./.site"
+binding = "ASSETS"
 not_found_handling = "single-page-application"
+run_worker_first = ["/ws", "/health"]
+
+[[durable_objects.bindings]]
+name = "LOVE_HUB"
+class_name = "LoveHub"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["LoveHub"]
+
+[observability]
+enabled = true

@@ -2,12 +2,11 @@ import React, { useState, useEffect, useRef } from 'react';
 import PropTypes from 'prop-types';
 import { AnimatePresence } from 'framer-motion';
 import gsap from 'gsap';
-import firebaseService from '../../services/FirebaseService';
 import authService from '../../services/AuthService';
+import { onRoomsChange } from '../../services/roomFeed';
 import gameRoomService from '../../services/GameRoomService';
 import ActionError from '../game/ActionError';
 import CreateRoomModal from './CreateRoomModal';
-import DemoModeBanner from './DemoModeBanner';
 import LobbyHeader from './LobbyHeader';
 import RoomList from './RoomList';
 
@@ -15,41 +14,14 @@ const GameLobby = ({ playerName, onJoinGame, onLogout }) => {
   const [rooms, setRooms] = useState([]);
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [loading, setLoading] = useState(true);
-  const [currentUser, setCurrentUser] = useState(null);
-  const [firebaseError, setFirebaseError] = useState(null);
   const [actionError, setActionError] = useState(null);
   const rootRef = useRef(null);
 
   useEffect(() => {
-    // 獲取當前用戶
-    const user = authService.getCurrentUser();
-    setCurrentUser(user);
-
-    // 如果沒有用戶（Firebase 未設定），顯示提示
-    if (!user) {
-      console.warn('⚠️ Firebase not configured, running in demo mode');
-      setFirebaseError('Firebase 未設定，目前為展示模式。請按照 FIREBASE_SETUP.md 完成設定以啟用即時連線功能。');
+    const unsubscribe = onRoomsChange((updatedRooms) => {
+      setRooms(updatedRooms);
       setLoading(false);
-      return;
-    }
-
-    // 監聽房間列表變化
-    let unsubscribe;
-    try {
-      unsubscribe = firebaseService.onRoomsChange((updatedRooms) => {
-        setRooms(updatedRooms);
-        setLoading(false);
-        setFirebaseError(null);
-      }, (error) => {
-        console.error('❌ Failed to listen to rooms:', error);
-        setFirebaseError('無法讀取房間列表，請重新整理或稍後再試。');
-        setLoading(false);
-      });
-    } catch (error) {
-      console.error('❌ Failed to listen to rooms:', error);
-      setFirebaseError('無法連接到 Firebase。請檢查網路連線或 Firebase 設定。');
-      setLoading(false);
-    }
+    });
 
     // 大廳進入動畫：選擇器限定在本元件內，卸載時 revert 還原樣式
     const animation = gsap.context(() => {
@@ -71,7 +43,7 @@ const GameLobby = ({ playerName, onJoinGame, onLogout }) => {
 
     return () => {
       animation.revert();
-      if (unsubscribe) unsubscribe();
+      unsubscribe();
     };
   }, []);
 
@@ -79,7 +51,7 @@ const GameLobby = ({ playerName, onJoinGame, onLogout }) => {
   const handleCreateRoom = async (roomData) => {
     setActionError(null);
     try {
-      const roomId = await gameRoomService.createRoom(roomData.name, roomData.maxPlayers, playerName);
+      const roomId = await gameRoomService.createRoom(roomData.name, roomData.maxPlayers);
       setShowCreateModal(false);
       onJoinGame(roomId);
     } catch (error) {
@@ -88,11 +60,11 @@ const GameLobby = ({ playerName, onJoinGame, onLogout }) => {
     }
   };
 
-  // 加入房間：人數與狀態由交易檢查
+  // 加入房間：人數與狀態由伺服器檢查
   const handleJoinRoom = async (roomId) => {
     setActionError(null);
     try {
-      await gameRoomService.joinRoom(roomId, playerName);
+      await gameRoomService.joinRoom(roomId);
       onJoinGame(roomId);
     } catch (error) {
       console.error('❌ Failed to join room:', error);
@@ -104,7 +76,6 @@ const GameLobby = ({ playerName, onJoinGame, onLogout }) => {
   const handleLogout = async () => {
     try {
       await authService.signOut();
-      firebaseService.removeAllListeners();
       onLogout();
     } catch (error) {
       console.error('❌ Logout failed:', error);
@@ -118,8 +89,7 @@ const GameLobby = ({ playerName, onJoinGame, onLogout }) => {
         <div className="absolute bottom-20 right-10 w-96 h-96 bg-royal-purple rounded-full filter blur-3xl opacity-20 animate-float" style={{ animationDelay: '2s' }} />
       </div>
 
-      <LobbyHeader playerName={playerName} isLobbyAccount={authService.isLobbyUser()} onLogout={handleLogout} />
-      {firebaseError && <DemoModeBanner message={firebaseError} />}
+      <LobbyHeader playerName={playerName} onLogout={handleLogout} />
       {actionError && (
         <div className="container mx-auto px-4 sm:px-6 pt-6">
           <ActionError message={actionError} />

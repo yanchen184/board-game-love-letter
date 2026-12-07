@@ -100,16 +100,17 @@
 
 | 需求 | 條件 | 測試檔 | 測試名稱 | 狀態 |
 |---|---|---|---|---|
-| 開局發牌 | ENG-1 | `tests/current-state/engine.check.js` | 三人開局移除 1 張並各發 1 張，共 16 張 | 通過 |
-| 伯爵夫人強制打出 | ENG-2 | `tests/current-state/engine.check.js` | 伯爵夫人與 %i 同時在手時只能打伯爵夫人 | 通過 |
-| 衛兵猜測限制 | ENG-3 | `tests/current-state/engine.check.js` | 衛兵不能猜衛兵 | 通過 |
-| 完全同分 | ENG-8 | `tests/current-state/engine.check.js` | 手牌與棄牌總和都相同時，只有座位較前的玩家得勝 | 通過 |
-| 侍女保護期間 | ENG-4 | `tests/current-state/engine.check.js` | 侍女保護持續到自己的下一回合開始 | 通過 |
-| 不合法出牌不改變狀態 | ENG-5 | `tests/current-state/engine.check.js` | 不合法出牌不改變手牌與牌堆，可重試 | 通過 |
-| 沒有可指定的目標 | ENG-6 | `tests/current-state/engine.check.js` | 對手全受保護時打出 %i：棄牌、不發動、不需目標與猜測 | 通過 |
-| 上一輪勝者先手 | ENG-7 | `tests/current-state/engine.check.js` | 新一輪由上一輪勝者開始 | 通過 |
-| 缺口：兩人局少移除一張 | ENG-9 | `tests/current-state/engine.check.js` | 規則不明（未改）：兩人局只移除 3 張，與線上版 1 暗 + 3 明不同 | 通過 |
-| 還原存檔保留牌堆 | ENG-10 | `tests/current-state/engine.check.js` | 還原存檔後牌堆內容與順序和存檔時相同 | 通過 |
+| 開局發牌 | ENG-1 | `src/__tests__/engineRegression.test.js` | ENG-1 三人開局移除 1 張並各發 1 張，共 16 張 | 通過 |
+| 伯爵夫人強制打出 | ENG-2 | `src/__tests__/engineRegression.test.js` | ENG-2 伯爵夫人與 %i 同時在手時只能打伯爵夫人 | 通過 |
+| 衛兵猜測限制 | ENG-3 | `src/__tests__/engineRegression.test.js` | ENG-3 衛兵不能猜衛兵 | 通過 |
+| 完全同分 | ENG-8 | `src/__tests__/engineRegression.test.js` | ENG-8 手牌與棄牌總和都相同時，只有座位較前的玩家得勝 | 通過 |
+| 侍女保護期間 | ENG-4 | `src/__tests__/engineRegression.test.js` | ENG-4 侍女保護持續到自己的下一回合開始 | 通過 |
+| 不合法出牌不改變狀態 | ENG-5 | `src/__tests__/engineRegression.test.js` | ENG-5 不合法出牌不改變手牌與牌堆，可重試 | 通過 |
+| 沒有可指定的目標 | ENG-6 | `src/__tests__/engineRegression.test.js` | ENG-6 對手全受保護時打出 %i：棄牌、不發動、不需目標與猜測 | 通過 |
+| 上一輪勝者先手 | ENG-7 | `src/__tests__/engineRegression.test.js` | ENG-7 新一輪由上一輪勝者開始 | 通過 |
+| 缺口：兩人局少移除一張 | ENG-9 | `src/__tests__/engineRegression.test.js` | ENG-9 規則不明（未改）：兩人局只移除 3 張，與線上版 1 暗 + 3 明不同 | 通過 |
+| 還原存檔保留牌堆 | ENG-10 | `src/__tests__/engineRegression.test.js` | ENG-10 還原存檔後牌堆內容與順序和存檔時相同 | 通過 |
 
 - ENG-4～7、ENG-10 的依據：`PLANNING.md`「Handmaid: Protection until next turn」、`INITIAL.md` 侍女說明、AEG 2012 版規則書；線上對戰已有相同行為（PLAY-11、PLAY-15、PLAY-17）。
+- 「通過」為本次 `npx vitest run` 的結果（22 個測試檔、431 個測試全數通過）。
 - `src/__tests__/GameState.test.js`、`gameFlow.test.js` 另有對應單元測試。

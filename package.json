@@ -17,15 +17,12 @@
     "test:e2e:headed": "playwright test --headed",
     "test:e2e:report": "playwright show-report",
     "test:e2e:codegen": "playwright codegen http://localhost:5173",
-    "test:lobby": "npx --yes firebase-tools@15.34.0 emulators:exec --config tests/current-state/firebase.json --only auth,database,functions --project demo-love-letter \"npx playwright test --config tests/lobby/playwright.config.js\"",
+    "test:lobby": "npx playwright test --config tests/lobby/playwright.config.js",
     "lint": "eslint src/game --ext js,jsx --report-unused-disable-directives --max-warnings 0",
     "lint:fix": "eslint src/game --ext js,jsx --fix",
-    "firebase:setup": "echo 請執行: npm install -g firebase-tools && firebase login",
-    "firebase:deploy:rules": "firebase deploy --only database",
-    "firebase:deploy:backend": "firebase deploy --only functions,database"
+    "dev:server": "npm run build:site && npx --yes wrangler@4.171.0 dev --local --port 8787"
   },
   "dependencies": {
-    "firebase": "^12.6.0",
     "framer-motion": "^12.23.24",
     "gsap": "^3.13.0",
     "prop-types": "^15.8.1",

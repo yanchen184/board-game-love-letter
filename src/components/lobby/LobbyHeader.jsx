@@ -2,7 +2,7 @@ import React from 'react';
 import PropTypes from 'prop-types';
 
 /** 大廳頂部導航：標題、玩家名稱、帳號類型與登出 */
-const LobbyHeader = ({ playerName, isLobbyAccount, onLogout }) => (
+const LobbyHeader = ({ playerName, onLogout }) => (
   <header className="lobby-header bg-white/80 backdrop-blur-lg shadow-lg sticky top-0 z-40">
     <div className="container mx-auto px-6 py-4">
       <div className="flex items-center justify-between">
@@ -19,11 +19,9 @@ const LobbyHeader = ({ playerName, isLobbyAccount, onLogout }) => (
             <span className="font-body text-ink" data-testid="header-player-name">{playerName}</span>
             <span
               data-testid="account-badge"
-              className={`px-2 py-0.5 rounded-full text-xs font-body ${
-                isLobbyAccount ? 'bg-royal-purple text-white' : 'bg-ink/10 text-ink/70'
-              }`}
+              className="px-2 py-0.5 rounded-full text-xs font-body bg-royal-purple text-white"
             >
-              {isLobbyAccount ? '大廳帳號' : '訪客'}
+              大廳帳號
             </span>
             <button
               type="button"
@@ -42,13 +40,11 @@ const LobbyHeader = ({ playerName, isLobbyAccount, onLogout }) => (
 
 LobbyHeader.propTypes = {
   playerName: PropTypes.string,
-  isLobbyAccount: PropTypes.bool,
   onLogout: PropTypes.func.isRequired,
 };
 
 LobbyHeader.defaultProps = {
   playerName: '',
-  isLobbyAccount: false,
 };
 
 export default LobbyHeader;

@@ -4,6 +4,29 @@
 
 **基線現況（`5d81d35`）：線上對戰不能玩，也找不到公開網址。** 大廳不能建立或加入房間（UI-2、UI-3）；直接打開牌桌，開始遊戲後畫面變空白（UI-4）；跳過畫面直接呼叫服務，第一次出牌也會失敗（PLAY-8）。
 
+## 現況：改到 Cloudflare Worker（分支 `yanchen184/love-letter-lobby-only`，2026-12-08）
+
+以下「修復後」各輪是 Firebase 時期的紀錄。現在的架構：
+
+- 前端與對局伺服器都在 Cloudflare Worker `love-letter`（`love.yanchen.app`）。對局伺服器是 Durable Object `LoveHub`（`worker/index.js`、`worker/loveServer.js`），走同網域 `/ws`；房間、玩家所在房間、用過的票證 `jti` 存在它的 storage。
+- 身分只認大廳票證（`worker/lobbyTicket.js`）：ES256 + JWKS、`iss`、`aud=love-letter`、`exp/iat`、`jti` 只能用一次。沒有訪客登入。
+- Firebase Auth、Realtime Database、Cloud Functions、`database.rules.json`、`functions/`、`tests/current-state/` 都已移除；原本由 emulator 測試覆蓋的 SEC、CONC、UI-8、UI-9、UI-12 條件，各規格對照表標為「未覆蓋」。
+- 規則仍由 `src/services/onlineRoom.js` 等純函式判定，伺服器只呼叫這一份。
+
+| 項目 | 結果 |
+|---|---|
+| OpenSpec 2.1.0 嚴格驗證 | ✅ 6 份通過 |
+| `npx vitest run` | ✅ 22 個檔案、437 個測試 |
+| `npm run test:lobby`（本機 wrangler：大廳＋情書 Worker） | ✅ 兩個大廳帳號打完整場（1440、390）、伺服器權限、錯票、重放、登出 |
+
+重跑：
+
+```bash
+npx vitest run
+npm run test:lobby
+OPENSPEC_TELEMETRY=0 npx -y @fission-ai/openspec@2.1.0 validate --specs --strict
+```
+
 ## 修復後（分支 `yanchen184/love-letter-openspec-audit`，2026-12-05）
 
 `openspec/specs/` 已改寫為修復後的行為。ROOM-4～7、PLAY-8～18、UI-2～5、SEC-2、SEC-3、ENG-4～7、ENG-10 不再是缺口；新增 SEC-4～6、UI-6～11。ENG-8、ENG-9 規則不明，維持原樣（見「待決」）。
@@ -80,7 +103,7 @@
 - 既有 E2E 的 12 個失敗都是截圖比對：repo 沒有基準圖，畫面也持續變動，截不到穩定畫面。
 - 既有 E2E 共 108 個，這次用 Chrome 跑了桌面與 Pixel 5 兩組；Mobile Safari 與 Tablet 兩組沒有執行。直接執行 `npx playwright test` 會連到正式 Firebase。
 
-重跑指令（在 repo 根目錄，會自動啟動並關閉本機資料庫）：
+當時的重跑指令（`functions/`、`tests/current-state/` 已移除，現在無法執行）：
 
 ```bash
 npm --prefix functions install && npm --prefix functions run build
@@ -111,15 +134,10 @@ npx -y @fission-ai/openspec@2.3.0 validate --specs --strict --no-interactive
 - 同時送出（CONC-1～4）從同一台機器的 Node 程序送出；真實多地網路延遲下的順序未測。
 - 手機只測 Chrome 模擬 390×844；Mobile Safari 與實機未測。
 - 創建房間的「私人房間」選項沒有作用。
-- 正式環境：本次沒有部署規則與 Functions，也沒有寫入正式資料。部署 Functions 需要 Blaze 方案；正式專案的 Functions 區域（程式預設 `us-central1`）與 Database 位置是否相符未確認。
-- `functions/package.json` 指定 Node 22，本機 emulator 用 Node 24 執行。
+- 三到四人局、牧師看牌畫面、同時送出目前沒有自動測試（舊 emulator 測試已隨 Firebase 移除）。
 
 ## 待決
 
 - 規則要依 2012 版，還是新版的 21 張牌。專案 `CLAUDE.md` 寫兩人局移除 3 張，與兩版規則書的 4 張都不同；引擎維持 3 張（ENG-9），線上對戰為 4 張。
 - 手牌與棄牌總和都相同時誰勝（ENG-8）：2012 版規則書沒有規定；引擎讓座位較前者得勝，線上對戰同分者都得代幣。
-- 正式上線前要先部署 `database.rules.json` 與 `functions/`，否則新版前端無法建房（客戶端已不能直接寫入）。
-- 是否重新啟用 GitHub Pages。推送到 `main` 會觸發部署 workflow。
 - 三人以上的局有人中途離座後，勝利所需代幣依剩下人數重算（3 人變 2 人時由 5 枚變 7 枚）；規則書沒有規定中途離座。
-- 建房沒有頻率限制，同一位玩家可連續建立多個房間。
-- 同一位玩家可同時是多個房間的成員，`users/{uid}/room` 只記最後一個，重新整理只會回到最後加入的房間。

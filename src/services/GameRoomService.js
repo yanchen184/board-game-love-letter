@@ -1,16 +1,9 @@
 /**
  * Game Room Service - 遊戲房間操作
- * 每個操作都呼叫 Cloud Function，由伺服器在交易裡驗證並寫入；規則在 onlineRoom.js。
+ * 每個操作都送到對局伺服器，由伺服器驗證身分與規則後寫入；規則在 onlineRoom.js。
  */
 
-import firebaseService from './FirebaseService';
-import authService from './AuthService';
-
-function requireUser() {
-  const user = authService.getCurrentUser();
-  if (!user) throw new Error('請先登入');
-  return user;
-}
+import gameClient from './gameClient';
 
 class GameRoomService {
   constructor() {
@@ -22,20 +15,18 @@ class GameRoomService {
     return this.currentRoomId;
   }
 
-  async call(name, data = {}) {
-    requireUser();
-    return firebaseService.call(name, { roomId: this.currentRoomId, ...data });
+  call(type, data = {}) {
+    return gameClient.request(type, { roomId: this.currentRoomId, ...data });
   }
 
   /**
-   * 創建遊戲房間，建立者成為房主
+   * 創建遊戲房間，建立者成為房主；玩家名稱由伺服器取自大廳帳號
    * @param {string} roomName - 房間名稱
    * @param {number} maxPlayers - 2 到 4
-   * @param {string} [playerName] - 顯示名稱
    * @returns {Promise<string>} 房間 ID
    */
-  async createRoom(roomName, maxPlayers = 4, playerName = '') {
-    const { roomId } = await this.call('createRoom', { roomName, maxPlayers, playerName });
+  async createRoom(roomName, maxPlayers = 4) {
+    const { roomId } = await gameClient.request('CREATE_ROOM', { roomName, maxPlayers });
     this.currentRoomId = roomId;
     return roomId;
   }
@@ -43,33 +34,32 @@ class GameRoomService {
   /**
    * 加入等待中的房間；已在房內時直接回到房間
    * @param {string} roomId - 房間 ID
-   * @param {string} [playerName] - 顯示名稱
    */
-  async joinRoom(roomId, playerName = '') {
-    await this.call('joinRoom', { roomId, playerName });
+  async joinRoom(roomId) {
+    await gameClient.request('JOIN_ROOM', { roomId });
     this.currentRoomId = roomId;
   }
 
   /** 離開房間；最後一人離開時伺服器刪除房間 */
   async leaveRoom() {
-    if (!this.currentRoomId || !authService.getCurrentUser()) return;
-    await this.call('leaveRoom');
+    if (!this.currentRoomId || !gameClient.user) return;
+    await this.call('LEAVE_ROOM');
     this.currentRoomId = null;
   }
 
   async toggleReady() {
     this.requireRoom();
-    await this.call('toggleReady');
+    await this.call('TOGGLE_READY');
   }
 
   async startGame() {
     this.requireRoom();
-    await this.call('startGame');
+    await this.call('START_GAME');
   }
 
   async drawCard() {
     this.requireRoom();
-    await this.call('drawCard');
+    await this.call('DRAW_CARD');
   }
 
   /**
@@ -80,7 +70,7 @@ class GameRoomService {
    */
   async playCard(cardIndex, targetId = null, guess = null) {
     this.requireRoom();
-    await this.call('playCard', { cardIndex, targetId, guess });
+    await this.call('PLAY_CARD', { cardIndex, targetId, guess });
   }
 }
 

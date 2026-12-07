@@ -1,7 +1,7 @@
 name: Lobby round-trip
 
 # 情書對 game-lobby 本身的 Worker 跑大廳帳號整合測試。全部在 runner 本機：
-# wrangler dev（--local，資料在 RUNNER_TEMP）、Firebase 模擬器（demo-love-letter）、Playwright Chromium。
+# 大廳與情書對局伺服器各跑一個 wrangler dev（--local）、Playwright Chromium。
 # game-lobby 是 private repo，需要 GAME_LOBBY_DEPLOY_KEY（game-lobby 的唯讀 deploy key 私鑰）；沒有這個 secret 時整個 job 跳過。
 
 on:
@@ -76,31 +76,14 @@ jobs:
           cache: 'npm'
           cache-dependency-path: |
             package-lock.json
-            functions/package-lock.json
             .lobby/package-lock.json
-
-      - name: Setup Java
-        if: steps.cred.outputs.present == 'true'
-        uses: actions/setup-java@v4
-        with:
-          distribution: 'temurin'
-          java-version: '21'
 
       - name: Install dependencies
         if: steps.cred.outputs.present == 'true'
         run: |
           npm ci
-          npm --prefix functions ci
           npm --prefix .lobby ci --no-audit --no-fund
           npx playwright install --with-deps chromium
-
-      - name: Build functions
-        if: steps.cred.outputs.present == 'true'
-        run: npm --prefix functions run build
-
-      - name: Point functions at the local lobby
-        if: steps.cred.outputs.present == 'true'
-        run: echo "LOBBY_ORIGIN=http://localhost:8797" > functions/.env.local
 
       - name: Lobby round-trip
         if: steps.cred.outputs.present == 'true'
