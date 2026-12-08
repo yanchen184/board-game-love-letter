@@ -1,5 +1,5 @@
 {
-  "run": "mxdpuomt",
+  "run": "mxedur9q",
   "lobby": {
     "mode": "fake",
     "origin": "http://localhost:8797",
@@ -9,21 +9,62 @@
   "accounts": {
     "ming": {
       "name": "大廳阿明",
-      "email": "ming-mxdpuomt@example.test"
+      "email": "ming-mxedur9q@example.test"
     },
     "hua": {
       "name": "大廳小花",
-      "email": "hua-mxdpuomt@example.test"
+      "email": "hua-mxedur9q@example.test"
     },
     "mallory": {
       "name": "大廳試錯",
-      "email": "mallory-mxdpuomt@example.test"
+      "email": "mallory-mxedur9q@example.test"
     }
   },
   "checks": {
-    "mobileTableScrollWidth": 390,
+    "layout": {
+      "waiting-desktop": {
+        "small": [],
+        "scrollWidth": 1440,
+        "viewport": 1440
+      },
+      "waiting-mobile": {
+        "small": [],
+        "scrollWidth": 390,
+        "viewport": 390
+      },
+      "table-desktop": {
+        "small": [],
+        "scrollWidth": 1440,
+        "viewport": 1440
+      },
+      "table-mobile": {
+        "small": [],
+        "scrollWidth": 390,
+        "viewport": 390
+      },
+      "round-summary-desktop": {
+        "small": [],
+        "scrollWidth": 1440,
+        "viewport": 1440
+      },
+      "round-summary-mobile": {
+        "small": [],
+        "scrollWidth": 390,
+        "viewport": 390
+      },
+      "finished-desktop": {
+        "small": [],
+        "scrollWidth": 1440,
+        "viewport": 1440
+      },
+      "finished-mobile": {
+        "small": [],
+        "scrollWidth": 390,
+        "viewport": 390
+      }
+    },
     "outOfTurnDraw": {
-      "uid": "lobby-686578fd-1729-4e02-b444-e04a6bd5397e",
+      "uid": "lobby-287c48de-c6d9-4f51-8c9d-e30fd229af1c",
       "reply": {
         "type": "REPLY",
         "id": 2,
@@ -37,8 +78,149 @@
       "ok": false,
       "error": "你已在其他房間中，請先離開"
     },
-    "actions": 116,
-    "finishedText": "遊戲結束\n\n🎉 大廳阿明 贏得遊戲！\n\n大廳阿明\n7 枚代幣\n大廳小花\n5 枚代幣\n返回大廳",
+    "roundSummaryText": "第 1 輪結束・牌堆抽完，比手牌\n\n大廳小花 獲得代幣\n\n大廳阿明：衛兵（棄牌合計 16）\n大廳小花：公主（棄牌合計 15）\n\n開局蓋掉的牌：衛兵\n\n×",
+    "metrics": {
+      "desktop": {
+        "header": {
+          "w": 1024,
+          "h": 88,
+          "font": 16
+        },
+        "statValue": {
+          "w": 32,
+          "h": 36,
+          "font": 30
+        },
+        "leave": {
+          "w": 128,
+          "h": 52,
+          "font": 18
+        },
+        "summaryWinner": {
+          "w": 952,
+          "h": 32,
+          "font": 24
+        },
+        "summaryRemoved": {
+          "w": 952,
+          "h": 24,
+          "font": 16
+        },
+        "handName": {
+          "w": 956,
+          "h": 40,
+          "font": 36
+        },
+        "handSubtitle": {
+          "w": 956,
+          "h": 28,
+          "font": 18
+        },
+        "handCard": {
+          "w": 128,
+          "h": 176,
+          "font": 16
+        },
+        "oppAvatar": {
+          "w": 56,
+          "h": 56,
+          "font": 16
+        },
+        "oppName": {
+          "w": 80,
+          "h": 28,
+          "font": 20
+        },
+        "oppHandChip": {
+          "w": 36,
+          "h": 40,
+          "font": 16
+        },
+        "removed": {
+          "w": 1024,
+          "h": 28,
+          "font": 18
+        }
+      },
+      "mobile": {
+        "header": {
+          "w": 358,
+          "h": 144,
+          "font": 16
+        },
+        "turnPill": {
+          "w": 202,
+          "h": 44,
+          "font": 20
+        },
+        "statValue": {
+          "w": 32,
+          "h": 40,
+          "font": 36
+        },
+        "leave": {
+          "w": 120,
+          "h": 44,
+          "font": 20
+        },
+        "summaryWinner": {
+          "w": 286,
+          "h": 28,
+          "font": 20
+        },
+        "summaryRemoved": {
+          "w": 286,
+          "h": 24,
+          "font": 16
+        },
+        "handName": {
+          "w": 322,
+          "h": 36,
+          "font": 30
+        },
+        "handSubtitle": {
+          "w": 322,
+          "h": 28,
+          "font": 18
+        },
+        "handCard": {
+          "w": 120,
+          "h": 156,
+          "font": 16
+        },
+        "oppAvatar": {
+          "w": 48,
+          "h": 48,
+          "font": 16
+        },
+        "oppName": {
+          "w": 80,
+          "h": 28,
+          "font": 20
+        },
+        "oppHandChip": {
+          "w": 36,
+          "h": 44,
+          "font": 16
+        },
+        "draw": {
+          "w": 176,
+          "h": 56,
+          "font": 24
+        },
+        "removed": {
+          "w": 358,
+          "h": 28,
+          "font": 18
+        }
+      }
+    },
+    "actions": 88,
+    "finishedText": "遊戲結束\n\n🎉 大廳小花 贏得遊戲！\n\n大廳小花\n7 枚代幣\n大廳阿明\n0 枚代幣\n再來一局\n返回大廳",
+    "rematch": {
+      "hostBackToWaiting": true,
+      "guestBackToWaiting": true
+    },
     "signedOutDraw": {
       "type": "REPLY",
       "id": 1,
@@ -71,22 +253,22 @@
       }
     ],
     "relogin": {
-      "uid": "lobby-6b79aafd-1ce3-4365-86f0-411eb8fbb9a0",
+      "uid": "lobby-3d760def-2da1-4c37-a5f4-4d568ccf6e6a",
       "name": "大廳阿明"
     },
     "storage": {
-      "file": "C:\\Users\\user\\orca\\workspaces\\board-game-love-letter\\lobby-sso\\node_modules\\.cache\\lobby-ui\\game-state\\v3\\do\\love-letter-LoveHub\\095dc2ca5ceb81bf1676b0ec36b647fd8aea47428aa41de17202339ed9923d35.sqlite",
-      "status": "finished",
+      "file": "C:\\Users\\user\\orca\\workspaces\\board-game-love-letter\\undine\\node_modules\\.cache\\lobby-ui\\game-state\\v3\\do\\love-letter-LoveHub\\095dc2ca5ceb81bf1676b0ec36b647fd8aea47428aa41de17202339ed9923d35.sqlite",
+      "status": "waiting",
       "consumedTickets": 7,
       "players": [
         {
-          "id": "lobby-686578fd-1729-4e02-b444-e04a6bd5397e",
+          "id": "lobby-287c48de-c6d9-4f51-8c9d-e30fd229af1c",
           "name": "大廳小花",
           "isHost": true
         }
       ]
     }
   },
-  "roomId": "room_1796674918047_5003l9csz",
+  "roomId": "room_1796715233475_vsv4xuvdr",
   "pageErrors": []
 }

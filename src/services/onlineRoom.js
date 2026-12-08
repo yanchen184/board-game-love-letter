@@ -108,6 +108,25 @@ export function startGameData(room, uid, now, random = Math.random) {
   };
 }
 
+/**
+ * 再來一局：房主把已結束的房間帶回等待中，座位保留，其他人要重新準備
+ * @param {Object} room - 已結束的房間
+ * @param {string} uid - 房主
+ * @param {string[]} absentIds - 已經坐到別間的玩家，不保留座位
+ * @returns {Object} 新房間
+ */
+export function rematchData(room, uid, absentIds = []) {
+  requireMember(room, uid);
+  if (hostOf(room) !== uid) throw new Error('只有房主可以再來一局');
+  if (room.status !== 'finished') throw new Error('遊戲還沒結束');
+  const players = Object.fromEntries(Object.entries(room.players)
+    .filter(([id]) => id === uid || !absentIds.includes(id))
+    .map(([id, p]) => [id, { ...p, isReady: id === uid }]));
+  const next = { ...room, status: 'waiting', players };
+  ['gameState', 'startedAt', 'finishedAt'].forEach((key) => delete next[key]);
+  return next;
+}
+
 function updateGame(room, uid, now, apply) {
   requireMember(room, uid);
   if (room.status !== 'playing' || !room.gameState) throw new Error('遊戲尚未開始');

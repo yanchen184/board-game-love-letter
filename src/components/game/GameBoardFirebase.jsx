@@ -83,6 +83,7 @@ const GameBoardFirebase = ({ gameId, onLeaveGame }) => {
       onPlay={(index, target, guess) => run(() => gameRoomService.playCard(index, target, guess))}
       onLeave={confirmLeave}
       onExit={leave}
+      onRematch={() => run(() => gameRoomService.rematch())}
     />
   );
 };

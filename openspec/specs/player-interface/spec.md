@@ -119,6 +119,51 @@
 - **WHEN** 玩家在「遊戲結束」對話框按「返回大廳」
 - **THEN** 頂部導航（含登出鈕）完整在畫面內且不透明度為 1，登出鈕可以點；頁面沒有「玩家統計」
 
+### Requirement: 上一輪結算橫幅
+
+新一輪開始後，牌桌 SHALL 在手牌區上方顯示非對話框的「上一輪結算」（`RoundSummary`）：輪次與原因、獲得代幣的玩家、比牌時各家手牌與棄牌合計、開局蓋掉的牌。橫幅出現時捲進畫面，可收起，不擋操作。
+
+#### Scenario: 輪結算（UI-14）
+
+- **WHEN** 一輪結束、下一輪開始
+- **THEN** 牌桌顯示「上一輪結算」，沒有 `role="dialog"`；按收起後消失
+
+### Requirement: 記牌表
+
+牌桌 SHALL 顯示每種牌還沒現身的張數（`CardTracker`、`src/services/cardCount.js`），只扣玩家看得到的牌：公開移除、所有棄牌與自己的手牌；觀戰者不扣手牌。
+
+#### Scenario: 記牌（UI-15）
+
+- **WHEN** 牌局有公開移除與棄牌
+- **THEN** 各牌種的剩餘數等於總數減去上述已見張數
+
+### Requirement: 侍女保護標示
+
+對手受侍女保護且未淘汰時，對手卡 SHALL 顯示「侍女保護中」徽章；自己受保護時手牌副標顯示「侍女保護中」。
+
+#### Scenario: 保護徽章（UI-16）
+
+- **WHEN** 對手打出侍女
+- **THEN** 對手卡出現「🛡️ 侍女保護中」，該玩家淘汰後不顯示
+
+### Requirement: 整場結束後再來一局
+
+整場結束的對話框 SHALL 讓房主看到「再來一局」；其他玩家只看到等待房主的提示與「返回大廳」。
+
+#### Scenario: 再來一局畫面（UI-17）
+
+- **WHEN** 整場結束
+- **THEN** 房主按「再來一局」後所有人回到等待室
+
+### Requirement: 觸控尺寸與版面
+
+牌桌、等待室與結算畫面的可點擊元素 SHALL 至少 44×44px；桌機 1440 與手機 390 SHALL 沒有水平捲動。牌桌主要元素尺寸以 `docs/ACCEPTANCE.md` U-7 的目標圖差異表為準（字級差 ≤2px、尺寸差 ≤4px）。
+
+#### Scenario: 版面量測（UI-18）
+
+- **WHEN** e2e 在等待室、牌桌、輪結算與整場結束時量測
+- **THEN** `roundtrip.json` 的 `checks.layout` 每個畫面 `small` 為空且 `scrollWidth` 等於 viewport 寬
+
 ## Evidence and limits
 
 | 需求 | 條件 | 測試檔 | 測試名稱 | 狀態 |
@@ -136,6 +181,19 @@
 | 斷線重連 | UI-11 | `src/__tests__/ConnectionBanner.test.jsx`、`src/__tests__/useRestoreSession.test.jsx`、`src/__tests__/PlayerArea.test.jsx` | 斷線重連與離線時提示；已登入大廳時還原登入並帶回所在房間；離線時顯示離線 | 部分（E2E 未覆蓋重新整理與斷網） |
 | 牧師看牌畫面 | UI-12 | — | — | 未覆蓋（舊 emulator 測試已隨 Firebase 移除） |
 | 大廳進場動畫 | UI-13 | `tests/lobby/roundtrip.ui.js` | 同上（步驟 8，返回大廳後點登出） | 通過 |
+| 上一輪結算橫幅 | UI-14 | `src/__tests__/tableUi.test.jsx` | 顯示勝者、比牌揭示與蓋掉的牌，且不是對話框 | 通過 |
+| 上一輪結算橫幅 | UI-14 | `src/__tests__/tableUi.test.jsx` | 只剩一人獲勝時沒有比牌揭示 | 通過 |
+| 上一輪結算橫幅 | UI-14 | `src/__tests__/tableUi.test.jsx` | 出現時捲進畫面（出牌後頁面停在手牌，結算才不會在畫面外） | 通過 |
+| 上一輪結算橫幅 | UI-14 | `src/__tests__/tableUi.test.jsx` | 點收起後消失 | 通過 |
+| 記牌表 | UI-15 | `src/__tests__/tableUi.test.jsx` | 扣掉公開移除、所有棄牌與自己的手牌 | 通過 |
+| 記牌表 | UI-15 | `src/__tests__/tableUi.test.jsx` | 觀戰者不扣手牌 | 通過 |
+| 侍女保護標示 | UI-16 | `src/__tests__/tableUi.test.jsx` | 受侍女保護時顯示徽章，淘汰後不顯示 | 通過 |
+| 侍女保護標示 | UI-16 | `src/__tests__/tableUi.test.jsx` | 進行中顯示上一輪結算、記牌、目標代幣與對手保護狀態 | 通過 |
+| 整場結束後再來一局 | UI-17 | `src/__tests__/tableUi.test.jsx` | 房主看到再來一局並可點擊 | 通過 |
+| 整場結束後再來一局 | UI-17 | `src/__tests__/tableUi.test.jsx` | 非房主只看到等待提示與返回大廳 | 通過 |
+| 整場結束後再來一局 | UI-17 | `src/__tests__/tableUi.test.jsx` | 整場結束時房主可再來一局 | 通過 |
+| 整場結束後再來一局 | UI-17 | `tests/lobby/roundtrip.ui.js` | 大廳帳號登入、兩人整場（桌機 1440＋手機 390）、伺服器權限、錯票與登出 | 通過（步驟 5b 再來一局） |
+| 觸控尺寸與版面 | UI-18 | `tests/lobby/roundtrip.ui.js` | 大廳帳號登入、兩人整場（桌機 1440＋手機 390）、伺服器權限、錯票與登出 | 通過 |
 
 - `tests/lobby/roundtrip.ui.js` 以本機 `wrangler dev` 跑大廳與情書 Worker：阿明用 1440×900、小花用 390×844，只用畫面操作打完整場。
 - 手機只測 Chromium 模擬的 390×844，沒有實機。

@@ -156,12 +156,32 @@ export function showdownWinners(state) {
 }
 
 /**
+ * 本輪結算紀錄：比牌時公開存活者手牌與棄牌總和；只剩一人時勝者不必亮牌
+ * @returns {{round: number, reason: string, winnerIds: string[], reveals: Object[], removedCard: Object|null}}
+ */
+function roundSummary(state, winnerIds) {
+  const alive = alivePlayerIds(state);
+  const isShowdown = alive.length > 1;
+  return {
+    round: state.round,
+    reason: isShowdown ? 'showdown' : 'last-standing',
+    winnerIds,
+    reveals: isShowdown ? alive.map((id) => {
+      const player = state.players[id];
+      return { playerId: id, name: player.name, card: player.hand[0] ?? null, discardTotal: discardTotal(player) };
+    }) : [],
+    removedCard: state.removedCard ?? null,
+  };
+}
+
+/**
  * 結算本輪：發代幣、判斷整場勝負，未分勝負就由本輪勝者先手開下一輪
  * @param {Object} state - 會被修改的牌局
  * @param {string[]} winnerIds - 本輪勝者
  * @returns {boolean} 整場遊戲是否結束
  */
 export function finishRound(state, winnerIds, random = Math.random) {
+  state.lastRound = roundSummary(state, winnerIds);
   winnerIds.forEach((id) => {
     const player = state.players[id];
     player.score += 1;
