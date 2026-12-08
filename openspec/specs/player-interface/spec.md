@@ -24,6 +24,24 @@
 - **WHEN** 玩家填寫房間名稱並送出
 - **THEN** 伺服器有 1 個等待中的房間，房主為該玩家，畫面進入等待室
 
+### Requirement: 等待室房號
+
+等待室 SHALL 在房名下方顯示房號（`room-code`，取房間 ID 最後一段的大寫），房主與加入、重新加入的玩家都看得到；沒有房間 ID 時不顯示房號列。
+
+#### Scenario: 等待室房號（UI-21）
+
+- **WHEN** 玩家建房或從大廳加入、重新加入等待室
+- **THEN** 等待室房名下方顯示「房號 <6 碼>」，同一間房每位玩家看到的房號相同
+
+### Requirement: 大廳標題列
+
+大廳標題列 SHALL 在 390 寬手機維持單行：標題不換行、玩家名稱過長時截斷，登出按鈕與房間篩選、創建按鈕至少 44px 高，頁面沒有水平捲動。
+
+#### Scenario: 手機大廳標題列（UI-22）
+
+- **WHEN** 玩家以 390×844 進入大廳
+- **THEN** 標題「情書」只占一行，登出按鈕高度至少 44px，`scrollWidth` 不超過 viewport 寬
+
 ### Requirement: 加入房間
 
 大廳的「加入遊戲」SHALL 把玩家加入房間並進入等待室。
@@ -96,10 +114,17 @@
 
 玩家重新整理、關閉分頁或斷網後 SHALL 能回到牌桌，對手看得到離線與恢復；連線中斷時畫面 SHALL 提示重連中或離線。
 
+對局連線（`src/services/gameClient.js`）SHALL 在連線關閉後以 1、2、4、8、10 秒退避自動重連，每次重連向大廳取新票證；取票證或開連線超過 10 秒視為這次失敗；送出 PING 後 10 秒沒收到任何訊息視為斷線；瀏覽器 `online` 或分頁回到前景時立刻重連。重連中送出的請求等連回來再送，最多等 15 秒。重連成功後 SHALL 恢復觀看的房間，並依伺服器記得的所在房間（`useResumeRoom`）帶玩家回到原局。票證被拒（close 4401）時不重連，顯示離線。
+
 #### Scenario: 重連（UI-11）
 
 - **WHEN** 玩家重新整理、關閉分頁後重開、斷網後恢復
 - **THEN** 回到牌桌並看到自己的手牌；離線期間對手畫面顯示「離線」，恢復後消失；之後仍能繼續出牌
+
+#### Scenario: 伺服器端斷線自動重連（UI-20）
+
+- **WHEN** 對局中兩位玩家的 WebSocket 同時被關閉（close 1012）
+- **THEN** 兩人畫面出現「與對局伺服器的連線中斷，正在重新連線…」橫幅，各自重新連線一次後橫幅消失；牌桌頂列的回合、牌堆、階段與斷線前相同，手牌仍在，輪到的玩家可以抽牌
 
 ### Requirement: 牧師看牌畫面
 
@@ -130,12 +155,17 @@
 
 ### Requirement: 記牌表
 
-牌桌 SHALL 顯示每種牌還沒現身的張數（`CardTracker`、`src/services/cardCount.js`），只扣玩家看得到的牌：公開移除、所有棄牌與自己的手牌；觀戰者不扣手牌。
+牌桌 SHALL 顯示每種牌還沒現身的張數（`CardTracker`、`src/services/cardCount.js`），只扣玩家看得到的牌：公開移除、所有棄牌與自己的手牌；觀戰者不扣手牌。桌機寬度（`lg` 以上）記牌表與遊戲紀錄 SHALL 放在牌桌右欄（`aside`「牌桌資訊」，`lg:sticky`），1280×720 與 1440×900 開局時記牌表完整在第一屏。
 
 #### Scenario: 記牌（UI-15）
 
 - **WHEN** 牌局有公開移除與棄牌
 - **THEN** 各牌種的剩餘數等於總數減去上述已見張數
+
+#### Scenario: 桌機記牌表在第一屏（UI-15）
+
+- **WHEN** 玩家以 1280×720 或 1440×900 開局
+- **THEN** 記牌表的下緣不超過 viewport 高，不用捲動就看得到
 
 ### Requirement: 侍女保護標示
 
@@ -194,6 +224,13 @@
 | 三到四人對局 | UI-9 | — | — | 未覆蓋（舊 emulator 測試已隨 Firebase 移除） |
 | 手機尺寸 | UI-10 | `tests/lobby/roundtrip.ui.js` | 同上（小花用 390 寬手機打完整場，檢查 scrollWidth） | 通過 |
 | 斷線重連 | UI-11 | `src/__tests__/ConnectionBanner.test.jsx`、`src/__tests__/useRestoreSession.test.jsx`、`src/__tests__/PlayerArea.test.jsx` | 斷線重連與離線時提示；已登入大廳時還原登入並帶回所在房間；離線時顯示離線 | 部分（E2E 未覆蓋重新整理與斷網） |
+| 斷線重連 | UI-11 | `src/services/gameClient.test.js` | 斷線後用新票證重連並恢復觀看的房間；票證被拒（4401）時不重連；PING 後 10 秒沒有任何訊息就當作斷線並排重連；取票證卡住超過 10 秒時放棄這次連線，之後照退避重連；連線一直沒打開超過 10 秒時關掉它再重連；重連中送出的請求等連回來才送出；網路恢復時不等退避計時，立刻重連；連線失敗只排一次重連，退避次數不會重複累加 | 通過 |
+| 斷線重連 | UI-20 | `src/services/gameClient.test.js`、`src/__tests__/useResumeRoom.test.jsx` | 重連成功發出 resumed，帶伺服器記得的所在房間；重連後伺服器記得所在房間時帶房號回呼；重連後不在任何房間時不回呼 | 通過 |
+| 斷線重連 | UI-20 | `tools/vdd/fixlist.mjs`（DROP） | 正式站兩個大廳帳號開局後關閉兩人 WebSocket（close 1012） | 通過（手動執行，不在 CI） |
+| 等待室房號 | UI-21 | `src/__tests__/tableUi.test.jsx` | 沒有房間 ID 時不顯示空白的房號列；房間資料沒有 id 時用 roomId 顯示房號，點離開房間呼叫 onLeave | 通過 |
+| 等待室房號 | UI-21 | `tools/vdd/fixlist.mjs` | 正式站房主（1280）與加入者（390）讀 `room-code` | 通過（手動執行，不在 CI） |
+| 大廳標題列 | UI-22 | `src/__tests__/lobbyLayout.test.jsx` | 登出按鈕至少 44px、名字過長時截斷不換行；篩選與創建按鈕至少 44px，點篩選切換 aria-pressed 與列表 | 通過 |
+| 大廳標題列 | UI-22 | `tools/vdd/fixlist.mjs` | 正式站 390 寬量測標題行數、標題列高度、登出按鈕尺寸與水平捲動 | 通過（手動執行，不在 CI） |
 | 牧師看牌畫面 | UI-12 | — | — | 未覆蓋（舊 emulator 測試已隨 Firebase 移除） |
 | 大廳進場動畫 | UI-13 | `tests/lobby/roundtrip.ui.js` | 同上（步驟 8，返回大廳後點登出） | 通過 |
 | 上一輪結算橫幅 | UI-14 | `src/__tests__/tableUi.test.jsx` | 顯示勝者、比牌揭示與蓋掉的牌，且不是對話框 | 通過 |
@@ -202,6 +239,8 @@
 | 上一輪結算橫幅 | UI-14 | `src/__tests__/tableUi.test.jsx` | 點收起後消失 | 通過 |
 | 記牌表 | UI-15 | `src/__tests__/tableUi.test.jsx` | 扣掉公開移除、所有棄牌與自己的手牌 | 通過 |
 | 記牌表 | UI-15 | `src/__tests__/tableUi.test.jsx` | 觀戰者不扣手牌 | 通過 |
+| 記牌表 | UI-15 | `src/__tests__/tableUi.test.jsx` | 記牌表與遊戲紀錄放在桌機右欄 | 通過 |
+| 記牌表 | UI-15 | `tools/vdd/fixlist.mjs` | 正式站 1280×720、1440×900 開局量測記牌表上下緣 | 通過（手動執行，不在 CI） |
 | 侍女保護標示 | UI-16 | `src/__tests__/tableUi.test.jsx` | 受侍女保護時顯示徽章，淘汰後不顯示 | 通過 |
 | 侍女保護標示 | UI-16 | `src/__tests__/tableUi.test.jsx` | 進行中顯示上一輪結算、記牌、目標代幣與對手保護狀態 | 通過 |
 | 整場結束後再來一局 | UI-17 | `src/__tests__/tableUi.test.jsx` | 房主看到再來一局並可點擊 | 通過 |
@@ -216,3 +255,4 @@
 
 - `tests/lobby/roundtrip.ui.js` 以本機 `wrangler dev` 跑大廳與情書 Worker：阿明用 1440×900、小花用 390×844，只用畫面操作打完整場。
 - 手機只測 Chromium 模擬的 390×844，沒有實機。
+- `tools/vdd/fixlist.mjs` 對正式站執行，需要兩個大廳帳號（`ACCOUNTS` 指向的 JSON）；DROP 模式用 Playwright `routeWebSocket` 從頁面端送出 close 1012，模擬伺服器端斷線，沒有實際重啟 Durable Object。
