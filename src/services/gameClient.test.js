@@ -127,7 +127,7 @@ describe('GameClient', () => {
     const { client, timers } = makeClient();
     await connected(client);
     const pending = client.request('DRAW_CARD', { roomId: 'room_1' });
-    timers.find((t) => t.ms === 15000 && t.fn.length === 0 && t !== timers[0]).fn();
+    timers.filter((t) => t.ms === 15000).at(-1).fn();
     await expect(pending).rejects.toThrow('伺服器沒有回應');
   });
 
@@ -198,5 +198,154 @@ describe('GameClient', () => {
     const { ws } = await connected(client);
     timers.filter((t) => t.ms === 25000).at(-1).fn();
     expect(ws.sent.at(-1)).toEqual({ type: 'PING' });
+  });
+
+  it('PING 後 10 秒沒有任何訊息就當作斷線並排重連', async () => {
+    const { client, timers } = makeClient();
+    const { ws } = await connected(client);
+    const status = vi.fn();
+    client.on('status', status);
+    timers.filter((t) => t.ms === 25000).at(-1).fn();
+    expect(ws.sent.at(-1)).toEqual({ type: 'PING' });
+    timers.filter((t) => t.ms === 10000).at(-1).fn();
+    expect(status).toHaveBeenLastCalledWith('reconnecting');
+    expect(client.ws).toBeNull();
+  });
+
+  it('PING 後收到 PONG 就繼續下一輪 PING，不重連', async () => {
+    const { client, timers } = makeClient();
+    const { ws } = await connected(client);
+    timers.filter((t) => t.ms === 25000).at(-1).fn();
+    ws.receive({ type: 'PONG' });
+    timers.filter((t) => t.ms === 10000).at(-1).fn();
+    expect(client.ws).toBe(ws);
+    expect(timers.at(-1).ms).toBe(25000);
+  });
+
+  it('取票證卡住超過 10 秒時放棄這次連線，之後照退避重連', async () => {
+    const getTicket = vi.fn().mockResolvedValueOnce('ticket-1').mockReturnValueOnce(new Promise(() => {}))
+      .mockResolvedValueOnce('ticket-3');
+    const { client, timers } = makeClient(getTicket);
+    const { ws } = await connected(client);
+    const status = vi.fn();
+    client.on('status', status);
+    ws.drop(1006);
+    timers.at(-1).fn();
+    await flush();
+    expect(getTicket).toHaveBeenCalledTimes(2);
+    timers.filter((t) => t.ms === 10000).at(-1).fn();
+    await flush();
+    expect(status).toHaveBeenLastCalledWith('reconnecting');
+    expect(timers.at(-1).ms).toBe(2000);
+    timers.at(-1).fn();
+    await flush();
+    const next = FakeSocket.instances.at(-1);
+    next.open();
+    await flush();
+    expect(next.sent[0]).toMatchObject({ type: 'AUTH', ticket: 'ticket-3' });
+  });
+
+  it('連線一直沒打開超過 10 秒時關掉它再重連', async () => {
+    const { client, timers } = makeClient();
+    const { ws } = await connected(client);
+    ws.drop(1006);
+    timers.at(-1).fn();
+    await flush();
+    const hanging = FakeSocket.instances.at(-1);
+    timers.filter((t) => t.ms === 10000).at(-1).fn();
+    await flush();
+    expect(hanging.readyState).toBe(3);
+    expect(client.reconnectTimer).not.toBeNull();
+  });
+
+  it('重連成功發出 resumed，帶伺服器記得的所在房間', async () => {
+    const { client, timers } = makeClient();
+    const { ws } = await connected(client, 'room_1');
+    const resumed = vi.fn();
+    client.on('resumed', resumed);
+    ws.drop(1006);
+    timers.at(-1).fn();
+    await flush();
+    const next = FakeSocket.instances.at(-1);
+    next.open();
+    await flush();
+    next.reply(0, { user: { uid: 'lobby-u1', name: '阿明' }, roomId: 'room_1' });
+    await flush();
+    expect(resumed).toHaveBeenCalledWith({ user: { uid: 'lobby-u1', name: '阿明' }, roomId: 'room_1' });
+  });
+
+  it('重連中送出的請求等連回來才送出', async () => {
+    const { client, timers } = makeClient();
+    const { ws } = await connected(client);
+    ws.drop(1006);
+    const create = client.request('CREATE_ROOM', { roomName: '房', maxPlayers: 2 });
+    timers.filter((t) => t.ms === 1000).at(-1).fn();
+    await flush();
+    const next = FakeSocket.instances.at(-1);
+    next.open();
+    await flush();
+    next.reply(0, { user: { uid: 'lobby-u1', name: '阿明' }, roomId: null });
+    await flush();
+    const sent = next.sent.find((m) => m.type === 'CREATE_ROOM');
+    expect(sent).toMatchObject({ roomName: '房' });
+    next.receive({ type: 'REPLY', id: sent.id, ok: true, data: { roomId: 'room_2' } });
+    await expect(create).resolves.toEqual({ roomId: 'room_2' });
+  });
+
+  it('重連中的請求等太久就失敗', async () => {
+    const { client, timers } = makeClient();
+    const { ws } = await connected(client);
+    ws.drop(1006);
+    const create = client.request('CREATE_ROOM', {});
+    await flush();
+    timers.filter((t) => t.ms === 15000).at(-1).fn();
+    await expect(create).rejects.toThrow('連線中斷');
+  });
+
+  it('網路恢復時不等退避計時，立刻重連', async () => {
+    const { client, timers } = makeClient();
+    const { ws } = await connected(client);
+    const win = new EventTarget();
+    const doc = Object.assign(new EventTarget(), { visibilityState: 'visible' });
+    const stop = client.listenToEnvironment(win, doc);
+    ws.drop(1006);
+    ws.drop(1006);
+    timers.at(-1).fn();
+    await flush();
+    const hanging = FakeSocket.instances.at(-1);
+    hanging.drop(1006);
+    expect(client.attempt).toBe(2);
+    const count = FakeSocket.instances.length;
+    win.dispatchEvent(new Event('online'));
+    await flush();
+    expect(FakeSocket.instances).toHaveLength(count + 1);
+    expect(client.attempt).toBe(0);
+    stop();
+  });
+
+  it('分頁回到前景時對現有連線送 PING 確認', async () => {
+    const { client } = makeClient();
+    const { ws } = await connected(client);
+    const win = new EventTarget();
+    const doc = Object.assign(new EventTarget(), { visibilityState: 'hidden' });
+    client.listenToEnvironment(win, doc);
+    doc.dispatchEvent(new Event('visibilitychange'));
+    expect(ws.sent.at(-1).type).toBe('AUTH');
+    doc.visibilityState = 'visible';
+    doc.dispatchEvent(new Event('visibilitychange'));
+    expect(ws.sent.at(-1)).toEqual({ type: 'PING' });
+  });
+
+  it('連線失敗只排一次重連，退避次數不會重複累加', async () => {
+    const { client, timers } = makeClient();
+    const { ws } = await connected(client);
+    ws.drop(1006);
+    expect(client.attempt).toBe(1);
+    timers.at(-1).fn();
+    await flush();
+    FakeSocket.instances.at(-1).drop(1006);
+    await flush();
+    expect(client.attempt).toBe(2);
+    expect(timers.filter((t) => t.ms === 2000)).toHaveLength(1);
   });
 });

@@ -135,6 +135,13 @@ describe('GameTable', () => {
     expect(handlers.onDraw).toHaveBeenCalled();
   });
 
+  it('記牌表與遊戲紀錄放在桌機右欄', () => {
+    render(<GameTable room={{ status: 'playing', hostId: 'a', gameState }} uid="a" {...handlers} />);
+    const aside = screen.getByRole('complementary', { name: '牌桌資訊' });
+    expect(aside.contains(screen.getByRole('region', { name: '記牌' }))).toBe(true);
+    expect(aside.className).toContain('lg:sticky');
+  });
+
   it('整場結束時房主可再來一局', () => {
     const over = { ...gameState, phase: 'end', winner: 'a' };
     render(<GameTable room={{ status: 'finished', hostId: 'a', gameState: over }} uid="a" {...handlers} />);
@@ -151,15 +158,15 @@ describe('WaitingRoom', () => {
   };
   const handlers = { onReady: vi.fn(), onStart: vi.fn(), onLeave: vi.fn() };
 
-  it('沒有房間 ID 時不顯示空白的 ID 列', () => {
+  it('沒有房間 ID 時不顯示空白的房號列', () => {
     render(<WaitingRoom room={room} uid="a" {...handlers} />);
-    expect(screen.queryByText(/房間 ID/)).toBeNull();
+    expect(screen.queryByTestId('room-code')).toBeNull();
     expect(screen.getByRole('button', { name: '開始遊戲' }).disabled).toBe(true);
   });
 
-  it('有房間 ID 時顯示前 12 碼，點離開房間呼叫 onLeave', () => {
-    render(<WaitingRoom room={{ ...room, id: 'room-1234567890abc' }} uid="b" {...handlers} />);
-    expect(screen.getByText('房間 ID: room-1234567')).toBeTruthy();
+  it('房間資料沒有 id 時用 roomId 顯示房號，點離開房間呼叫 onLeave', () => {
+    render(<WaitingRoom room={room} roomId="room_1765190000000_k3j9x2abc" uid="b" {...handlers} />);
+    expect(screen.getByTestId('room-code').textContent).toBe('K3J9X2');
     fireEvent.click(screen.getByRole('button', { name: '離開房間' }));
     expect(handlers.onLeave).toHaveBeenCalled();
   });

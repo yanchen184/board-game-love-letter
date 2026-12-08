@@ -1,6 +1,7 @@
 import React from 'react';
 import { motion } from 'framer-motion';
 import PropTypes from 'prop-types';
+import { roomCode } from '../../services/roomCode';
 
 /**
  * RoomCard component - displays a game room card in the lobby
@@ -9,7 +10,7 @@ import PropTypes from 'prop-types';
 const STATUS_TEXT = { waiting: '等待中', playing: '遊戲中', finished: '已結束' };
 
 const RoomCard = ({ room, onJoin }) => {
-  const { name, players, maxPlayers, status, hostName, host } = room;
+  const { id, name, players, maxPlayers, status, hostName, host } = room;
 
   const getStatusColor = () => {
     return status === 'waiting' ? 'text-green-400' : 'text-yellow-400';
@@ -31,6 +32,7 @@ const RoomCard = ({ room, onJoin }) => {
       <div className="flex items-start justify-between mb-4">
         <div className="flex-1">
           <h3 className="font-display text-xl text-ink mb-1">{name}</h3>
+          {id && <p className="font-mono text-xs text-ink/60 mb-1">房號 {roomCode(id)}</p>}
           <div className="flex items-center space-x-2">
             <div className="flex items-center space-x-1">
               <svg className="w-4 h-4 text-royal-purple" fill="currentColor" viewBox="0 0 20 20">
