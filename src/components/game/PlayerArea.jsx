@@ -6,7 +6,9 @@ import PropTypes from 'prop-types';
  * PlayerArea component - displays opponent player information
  * Shows player name, tokens, card count, and status
  */
-const PlayerArea = ({ player, position, isCurrentPlayer, onSelect }) => {
+const PlayerArea = ({
+  player, position, isCurrentPlayer, isProtected, onSelect,
+}) => {
   const getPositionStyles = () => {
     const baseStyles = "absolute";
     if (!position) return '';
@@ -24,7 +26,7 @@ const PlayerArea = ({ player, position, isCurrentPlayer, onSelect }) => {
 
   return (
     <motion.div
-      whileHover={{ scale: 1.05 }}
+      whileHover={onSelect ? { scale: 1.05 } : undefined}
       onClick={onSelect}
       className={`${getPositionStyles()} ${onSelect ? 'cursor-pointer' : ''}`}
     >
@@ -57,6 +59,11 @@ const PlayerArea = ({ player, position, isCurrentPlayer, onSelect }) => {
               {isCurrentPlayer ? '當前回合' : '等待中'}
             </p>
             {player.isOnline === false && <p className="text-xs text-red-400">離線</p>}
+            {isProtected && player.isActive && (
+              <p className="mt-1 inline-block rounded-full bg-sky-400/20 px-2 py-0.5 text-xs text-sky-200">
+                🛡️ 侍女保護中
+              </p>
+            )}
           </div>
         </div>
 
@@ -117,12 +124,14 @@ PlayerArea.propTypes = {
   }).isRequired,
   position: PropTypes.oneOf(['top', 'left', 'right']),
   isCurrentPlayer: PropTypes.bool,
+  isProtected: PropTypes.bool,
   onSelect: PropTypes.func,
 };
 
 PlayerArea.defaultProps = {
   position: undefined,
   isCurrentPlayer: false,
+  isProtected: false,
   onSelect: undefined,
 };
 

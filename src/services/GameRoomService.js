@@ -57,6 +57,12 @@ class GameRoomService {
     await this.call('START_GAME');
   }
 
+  /** 房主在整場結束後把同一房間重置回等待，留下仍在房內的玩家 */
+  async rematch() {
+    this.requireRoom();
+    await this.call('REMATCH');
+  }
+
   async drawCard() {
     this.requireRoom();
     await this.call('DRAW_CARD');

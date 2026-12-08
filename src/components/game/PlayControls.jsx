@@ -10,7 +10,7 @@ const Choice = ({ selected, onClick, children }) => (
     type="button"
     aria-pressed={selected}
     onClick={onClick}
-    className={`px-3 py-2 rounded-lg text-sm font-body transition active:scale-95 ${
+    className={`min-h-[44px] min-w-[44px] px-3 py-2 rounded-lg text-sm font-body transition active:scale-95 ${
       selected ? 'bg-royal-gold text-ink ring-2 ring-white' : 'bg-white/15 text-royal-cream hover:bg-white/25'
     }`}
   >
@@ -83,7 +83,7 @@ const PlayControls = ({ state, uid, card, onPlay }) => {
         type="button"
         onClick={submit}
         disabled={!ready || busy}
-        className="px-8 py-3 bg-gradient-to-r from-green-500 to-green-600 text-white font-display text-lg rounded-lg disabled:opacity-50 disabled:cursor-not-allowed hover:shadow-xl active:scale-95 transition"
+        className="min-h-[44px] px-8 py-3 bg-gradient-to-r from-green-500 to-green-600 text-white font-display text-lg rounded-lg disabled:opacity-50 disabled:cursor-not-allowed hover:shadow-xl active:scale-95 transition"
       >
         打出{rules.name}
       </button>

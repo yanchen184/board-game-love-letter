@@ -5,6 +5,7 @@
  */
 
 import { CARD_DATA, CARD_TYPES } from '../game/constants';
+import { unseenCounts } from './cardCount';
 import { validTargets } from './onlinePlay';
 
 const GUESSABLE = [2, 3, 4, 5, 6, 7, 8];
@@ -35,18 +36,6 @@ export function legalMoves(view, uid) {
 export function randomBot(view, uid, random = Math.random) {
   const moves = legalMoves(view, uid);
   return moves[Math.floor(random() * moves.length)];
-}
-
-/** 還沒現身的牌：總數扣掉公開移除、所有棄牌與自己的手牌 */
-export function unseenCounts(view, uid) {
-  const counts = Object.fromEntries(Object.entries(CARD_DATA).map(([v, d]) => [v, d.count]));
-  const seen = [
-    ...view.faceUpCards,
-    ...Object.values(view.players).flatMap((p) => p.discardPile),
-    ...view.players[uid].hand,
-  ];
-  seen.forEach((c) => { counts[c.value] -= 1; });
-  return counts;
 }
 
 function bestGuess(view, uid, targetId) {
