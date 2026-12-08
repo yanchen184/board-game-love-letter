@@ -41,21 +41,21 @@ const PlayerArea = ({
         {/* Player Avatar and Name */}
         <div className="flex items-center space-x-3 mb-3">
           <div className={`
-            w-12 h-12 rounded-full flex items-center justify-center
+            w-12 h-12 sm:w-14 sm:h-14 rounded-full flex items-center justify-center
             ${isCurrentPlayer
               ? 'bg-gradient-to-br from-primary-400 to-primary-600 ring-2 ring-primary-300'
               : 'bg-gradient-to-br from-royal-purple/70 to-royal-dark/70'
             }
           `}>
-            <span className="text-white font-bold text-sm">
+            <span className="text-white font-bold text-sm sm:text-lg">
               {player.name.charAt(0)}
             </span>
           </div>
           <div>
-            <p className="font-body text-royal-cream font-semibold">
+            <p className="font-body text-royal-cream font-bold text-xl">
               {player.name}
             </p>
-            <p className="text-xs text-primary-200">
+            <p className="text-base text-primary-200">
               {isCurrentPlayer ? '當前回合' : '等待中'}
             </p>
             {player.isOnline === false && <p className="text-xs text-red-400">離線</p>}
@@ -69,12 +69,12 @@ const PlayerArea = ({
 
         {/* Card Count */}
         <div className="flex items-center space-x-2 mb-2">
-          <div className="w-8 h-11 bg-gradient-to-br from-royal-purple to-primary-600 rounded border border-royal-gold/50 flex items-center justify-center">
-            <span className="text-royal-cream text-xs font-bold">
+          <div className="w-9 h-11 sm:h-10 bg-gradient-to-br from-royal-purple to-primary-600 rounded border border-royal-gold/50 flex items-center justify-center">
+            <span className="text-royal-cream text-base font-bold">
               {player.cards?.length || 0}
             </span>
           </div>
-          <span className="text-xs text-royal-cream/70">張手牌</span>
+          <span className="text-base text-royal-cream/70">張手牌</span>
         </div>
 
         {/* Love Tokens */}
@@ -91,7 +91,7 @@ const PlayerArea = ({
             </motion.div>
           ))}
           {player.tokens === 0 && (
-            <span className="text-xs text-royal-cream/50">無代幣</span>
+            <span className="text-base sm:text-sm text-royal-cream/50">無代幣</span>
           )}
         </div>
 

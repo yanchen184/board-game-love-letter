@@ -40,10 +40,6 @@ const GameTable = ({
 
         <ActionError message={error} />
 
-        {state.lastRound && !isOver && (
-          <RoundSummary key={state.lastRound.round} summary={state.lastRound} players={state.players} />
-        )}
-
         <section aria-label="對手" className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           {opponents.map((p) => (
             <PlayerArea
@@ -62,12 +58,16 @@ const GameTable = ({
         </section>
 
         {state.faceUpCards.length > 0 && (
-          <p className="text-center text-royal-cream/80 text-sm">公開移除：{cardNames(state.faceUpCards)}</p>
+          <p className="text-center text-royal-cream/90 text-lg font-bold">公開移除：{cardNames(state.faceUpCards)}</p>
+        )}
+
+        {state.lastRound && !isOver && (
+          <RoundSummary key={state.lastRound.round} summary={state.lastRound} players={state.players} />
         )}
 
         <section aria-label="我的手牌" className="bg-parchment/10 backdrop-blur-md rounded-3xl p-4 sm:p-8 border-2 border-royal-gold/30 shadow-2xl">
-          <h3 className="text-center font-display text-2xl text-royal-cream">{me?.name ?? '觀戰中'}</h3>
-          <p className="text-center text-royal-cream/80 mb-4">
+          <h3 className="text-center font-display font-bold text-3xl sm:text-4xl text-royal-cream">{me?.name ?? '觀戰中'}</h3>
+          <p className="text-center text-royal-cream/80 text-lg mb-4">
             {me && !me.isAlive ? '你已被淘汰，等待本輪結束' : `你的手牌・代幣 ${me?.score ?? 0}`}
             {me?.isProtected ? '・侍女保護中' : ''}
           </p>
@@ -94,7 +94,7 @@ const GameTable = ({
               <button
                 type="button"
                 onClick={onDraw}
-                className="px-8 py-3 bg-gradient-to-r from-primary-500 to-royal-purple text-white font-display text-lg rounded-lg hover:shadow-xl active:scale-95 transition"
+                className="min-h-[52px] px-16 sm:px-14 py-3 bg-gradient-to-r from-primary-500 to-royal-purple text-white font-display font-bold text-2xl rounded-xl shadow-lg hover:shadow-xl active:scale-95 transition"
               >
                 抽牌
               </button>

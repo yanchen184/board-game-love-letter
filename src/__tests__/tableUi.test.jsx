@@ -6,6 +6,7 @@ import CardTracker from '../components/game/CardTracker';
 import GameOver from '../components/game/GameOver';
 import GameTable from '../components/game/GameTable';
 import PlayerArea from '../components/game/PlayerArea';
+import WaitingRoom from '../components/game/WaitingRoom';
 import RoundSummary from '../components/game/RoundSummary';
 import { unseenCounts } from '../services/cardCount';
 
@@ -43,6 +44,15 @@ describe('RoundSummary', () => {
     render(<RoundSummary summary={{ ...summary, reason: 'last-standing', reveals: [] }} players={{}} />);
     expect(screen.getByRole('status').textContent).toContain('只剩一位玩家');
     expect(screen.queryByRole('listitem')).toBeNull();
+  });
+
+  it('出現時捲進畫面（出牌後頁面停在手牌，結算才不會在畫面外）', () => {
+    const scroll = vi.fn();
+    const original = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = scroll;
+    render(<RoundSummary summary={summary} players={{}} />);
+    Element.prototype.scrollIntoView = original;
+    expect(scroll).toHaveBeenCalledWith(expect.objectContaining({ block: 'nearest' }));
   });
 
   it('點收起後消失', () => {
@@ -131,5 +141,26 @@ describe('GameTable', () => {
     expect(screen.queryByRole('status', { name: '上一輪結算' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: '再來一局' }));
     expect(handlers.onRematch).toHaveBeenCalled();
+  });
+});
+
+describe('WaitingRoom', () => {
+  const room = {
+    name: '房', maxPlayers: 2, host: 'a',
+    players: { a: { id: 'a', name: 'A', isReady: true }, b: { id: 'b', name: 'B', isReady: false } },
+  };
+  const handlers = { onReady: vi.fn(), onStart: vi.fn(), onLeave: vi.fn() };
+
+  it('沒有房間 ID 時不顯示空白的 ID 列', () => {
+    render(<WaitingRoom room={room} uid="a" {...handlers} />);
+    expect(screen.queryByText(/房間 ID/)).toBeNull();
+    expect(screen.getByRole('button', { name: '開始遊戲' }).disabled).toBe(true);
+  });
+
+  it('有房間 ID 時顯示前 12 碼，點離開房間呼叫 onLeave', () => {
+    render(<WaitingRoom room={{ ...room, id: 'room-1234567890abc' }} uid="b" {...handlers} />);
+    expect(screen.getByText('房間 ID: room-1234567')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: '離開房間' }));
+    expect(handlers.onLeave).toHaveBeenCalled();
   });
 });

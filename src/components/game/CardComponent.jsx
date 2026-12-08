@@ -20,7 +20,7 @@ const CardComponent = ({ cardType, size = 'medium', isSelected = false, isHidden
 
   const sizeClasses = {
     small: 'w-20 h-28',
-    medium: 'w-28 h-40',
+    medium: 'w-[120px] h-[156px] sm:w-32 sm:h-44',
     large: 'w-36 h-52',
   };
 

@@ -17,12 +17,12 @@ const WaitingRoom = ({ room, uid, error, onReady, onStart, onLeave }) => {
         <div className={`${PANEL} flex items-center justify-between gap-4`}>
           <div className="min-w-0">
             <h1 className="font-display text-2xl sm:text-3xl text-royal-purple mb-1 truncate">{room.name}</h1>
-            <p className="text-ink/60 text-sm">房間 ID: {room.id?.slice(0, 12)}...</p>
+            {room.id && <p className="text-ink/60 text-sm">房間 ID: {room.id.slice(0, 12)}</p>}
           </div>
           <button
             type="button"
             onClick={onLeave}
-            className="shrink-0 px-4 py-2 bg-red-500 text-white rounded-lg hover:bg-red-600 active:scale-95 transition"
+            className="shrink-0 min-h-[44px] px-4 py-2 bg-red-500 text-white rounded-lg hover:bg-red-600 active:scale-95 transition"
           >
             離開房間
           </button>

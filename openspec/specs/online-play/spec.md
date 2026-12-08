@@ -215,6 +215,20 @@
 - **WHEN** 房主開局的同時另一位玩家離開
 - **THEN** 房間成員與牌局出牌順序一致
 
+### Requirement: 輪結算紀錄
+
+每輪結束時 `finishRound`（`src/services/onlineRound.js`）SHALL 在牌局寫入 `lastRound`：輪次、原因（`showdown` 牌堆抽完比牌／`last-standing` 只剩一人）、勝者、比牌時每位存活者的手牌與棄牌點數合計、開局蓋掉的牌。只剩一人獲勝時 SHALL NOT 揭示勝者手牌。整場結束時也保留最後一輪的紀錄。
+
+#### Scenario: 比牌揭示（PLAY-22）
+
+- **WHEN** 牌堆抽完時有兩位以上存活者
+- **THEN** `lastRound.reveals` 列出每位存活者的手牌與棄牌合計，`removedCard` 是開局蓋掉的牌
+
+#### Scenario: 只剩一人（PLAY-23）
+
+- **WHEN** 其他人都被淘汰
+- **THEN** `lastRound.reason` 是 `last-standing`，`reveals` 為空
+
 ## Evidence and limits
 
 | 需求 | 條件 | 測試檔 | 測試名稱 | 狀態 |
@@ -257,6 +271,9 @@
 | 牌局中離座 | PLAY-21 | `src/__tests__/onlinePlay.test.js` | 輪到離座者時換下一位 | 通過 |
 | 牌局中離座 | PLAY-21 | `src/__tests__/onlinePlay.test.js` | 剩一人時該玩家贏得整場 | 通過 |
 | 牌局中離座 | PLAY-21 | `src/__tests__/onlinePlay.test.js` | 不在牌局中的玩家離座不改變牌局 | 通過 |
+| 輪結算紀錄 | PLAY-22 | `src/__tests__/onlineRound.test.js` | 比牌時揭示存活者手牌、棄牌總和與移除牌 | 通過 |
+| 輪結算紀錄 | PLAY-22 | `src/__tests__/onlineRound.test.js` | 整場結束時也留下最後一輪紀錄 | 通過 |
+| 輪結算紀錄 | PLAY-23 | `src/__tests__/onlineRound.test.js` | 只剩一人時不揭示勝者手牌 | 通過 |
 | 同時送出操作 | CONC-1 | — | — | 未覆蓋（舊 emulator 測試已隨 Firebase 移除） |
 | 同時送出操作 | CONC-2 | — | — | 未覆蓋（舊 emulator 測試已隨 Firebase 移除） |
 | 同時送出操作 | CONC-3 | — | — | 未覆蓋（舊 emulator 測試已隨 Firebase 移除） |

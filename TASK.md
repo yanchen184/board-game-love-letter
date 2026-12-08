@@ -338,6 +338,16 @@
 - [x] e2e `npm run test:lobby`：兩個大廳帳號（桌機 1440、手機 390）打完整場、伺服器權限、錯票、登出與 DB 截圖
 - [x] CI 改成 lint、vitest、build、wrangler dry-run；刪除未啟用的 GitHub Pages 部署
 
+## 🎨 打磨：邏輯、遊戲性與 UI／UX（2026-12-08）
+
+- [x] L1 不變量（450 場自我對戰）、L3 規則矩陣、L4 平衡指標（`npm run sim`，`docs/balance.json`）
+- [x] 輪結算紀錄 `lastRound` 與非對話框的上一輪結算橫幅
+- [x] 記牌表、侍女保護徽章、目標代幣
+- [x] 房主再來一局（伺服器 `REMATCH`）
+- [x] 可點元件 ≥44px、桌機 1440／手機 390 無水平捲動（e2e 量測寫進 `roundtrip.json`）
+- [x] /pixel-match：桌機與手機目標圖、量化差異表全在容差內（`docs/ACCEPTANCE.md` U-7）
+- [ ] 正式站 game.yanchen.app 以兩個既有帳號 round-trip
+
 ## 📝 Notes
 
 ### Decision Log

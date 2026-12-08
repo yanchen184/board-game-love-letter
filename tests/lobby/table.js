@@ -42,9 +42,10 @@ async function act(page) {
 
 /**
  * @param {import('@playwright/test').Page[]} pages - 每位玩家的頁面
+ * @param {(actions: number) => Promise<void>} [onAction] - 每個動作被伺服器接受後呼叫
  * @returns {Promise<number>} 用畫面完成的動作數
  */
-export async function playToEnd(pages) {
+export async function playToEnd(pages, onAction = async () => {}) {
   const finished = () => Promise.all(pages.map((p) => p.getByRole('dialog', { name: '遊戲結束' }).isVisible()));
   let actions = 0;
   let idleSince = Date.now();
@@ -62,6 +63,7 @@ export async function playToEnd(pages) {
       idleSince = Date.now();
       // Reason: 等出手的那一頁自己更新；只等任一頁變動時，出手頁可能還顯示舊的「抽牌」鈕而再點一次
       await expect.poll(() => pageText(actor.page), { timeout: 15000 }).not.toBe(actor.before);
+      await onAction(actions);
     } else {
       expect(Date.now() - idleSince, '沒有任何頁面可以操作').toBeLessThan(20000);
       await pages[0].waitForTimeout(250);

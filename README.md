@@ -29,7 +29,8 @@
 |------|------|
 | `npx vitest run` | 單元測試（前端、規則引擎、Worker） |
 | `npm run lint` | ESLint |
-| `npm run test:lobby` | 大廳整合 e2e：測試大廳 + `wrangler dev` + Playwright，兩個帳號打完整場，截圖到 `docs/screenshots/lobby-sso/` |
+| `npm run sim` | 自我對戰平衡指標，輸出 `docs/balance.json` |
+| `npm run test:lobby` | 大廳整合 e2e：測試大廳 + `wrangler dev` + Playwright，兩個帳號打完整場（含輪結算與再來一局），截圖到 `docs/screenshots/lobby-sso/`，版面與尺寸量測寫進 `roundtrip.json` |
 | `npm run deploy:site` | build 並部署 Worker `love-letter` 到 `love.yanchen.app`（需 `wrangler login`） |
 
 `npm run test:lobby` 的測試大廳讀 game-lobby 的 `public/`，路徑用 `LOBBY_PUBLIC` 指定（預設 `C:/Users/user/workspace/game-lobby/public`）。真實大廳模式：`LOBBY_MODE=real LOBBY_DIR=<game-lobby checkout> npm run test:lobby`，CI 在 `.github/workflows/lobby-roundtrip.yml`。
@@ -69,6 +70,7 @@
 ## 文件
 
 - `docs/lobby-sso.md`：大廳登入與對局伺服器的驗證紀錄
+- `docs/ACCEPTANCE.md`：驗收清單（邏輯、遊戲性、UI／UX 像素對齊差異表）
 - `openspec/specs/`：現況規格
 - `PLANNING.md`、`TASK.md`、`INITIAL.md`
 

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 import PropTypes from 'prop-types';
 
@@ -11,12 +11,17 @@ const REASON_TEXT = { showdown: '牌堆抽完，比手牌', 'last-standing': '�
 const RoundSummary = ({ summary, players }) => {
   const [open, setOpen] = useState(true);
   const reduce = useReducedMotion();
+  const ref = useRef(null);
+  useEffect(() => {
+    ref.current?.scrollIntoView?.({ block: 'nearest', behavior: reduce ? 'auto' : 'smooth' });
+  }, [reduce]);
   if (!open) return null;
   const nameOf = (id) => players[id]?.name ?? id;
   const reveals = summary.reveals ?? [];
 
   return (
     <motion.section
+      ref={ref}
       role="status"
       aria-label="上一輪結算"
       initial={reduce ? { opacity: 0 } : { opacity: 0, y: -12 }}
@@ -24,10 +29,10 @@ const RoundSummary = ({ summary, players }) => {
       transition={{ type: 'spring', bounce: 0, duration: 0.4 }}
       className="relative rounded-2xl bg-white/95 p-4 pr-14 text-ink shadow-xl"
     >
-      <p className="text-sm text-ink/60">
+      <p className="text-base sm:text-sm text-ink/60">
         第 {summary.round} 輪結束・{REASON_TEXT[summary.reason] ?? ''}
       </p>
-      <p className="font-display text-lg text-royal-purple">
+      <p className="font-display font-bold text-xl sm:text-2xl text-royal-purple">
         {summary.winnerIds.map(nameOf).join('、')} 獲得代幣
       </p>
       {reveals.length > 0 && (
@@ -43,7 +48,7 @@ const RoundSummary = ({ summary, players }) => {
         </ul>
       )}
       {summary.removedCard && (
-        <p className="mt-2 text-sm text-ink/70">開局蓋掉的牌：{summary.removedCard.name}</p>
+        <p className="mt-1 text-base font-medium text-ink/80">開局蓋掉的牌：{summary.removedCard.name}</p>
       )}
       <button
         type="button"

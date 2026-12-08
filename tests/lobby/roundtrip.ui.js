@@ -40,6 +40,66 @@ async function shot(page, name) {
 /** iPhone 14 尺寸（390×844）的手機 context */
 const MOBILE = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true };
 
+/** 畫面上可點的元素中，寬或高小於 44px 的（Apple HIG 最小點擊區） */
+async function smallTargets(page) {
+  return page.locator('button, [role="button"], a[href]').evaluateAll((els) => els
+    .map((el) => ({ el, box: el.getBoundingClientRect() }))
+    .filter(({ el, box }) => box.width > 0 && box.height > 0 && getComputedStyle(el).visibility !== 'hidden')
+    .filter(({ box }) => box.width < 44 || box.height < 44)
+    .map(({ el, box }) => ({
+      name: el.getAttribute('aria-label') || el.textContent.trim().slice(0, 20),
+      width: Math.round(box.width),
+      height: Math.round(box.height),
+    })));
+}
+
+/** 點擊區 ≥44px、手機頁面不出現橫向捲動；結果記進 evidence.checks.layout */
+async function checkLayout(page, label) {
+  const small = await smallTargets(page);
+  const scrollWidth = await page.evaluate(() => document.documentElement.scrollWidth);
+  const viewport = page.viewportSize().width;
+  evidence.checks.layout = { ...evidence.checks.layout, [label]: { small, scrollWidth, viewport } };
+  expect(small, `${label} 的點擊區`).toEqual([]);
+  expect(scrollWidth, `${label} 不可橫向捲動`).toBeLessThanOrEqual(viewport);
+}
+
+/** 牌桌主要元素的版面寬高（offsetWidth/Height，不受翻牌動畫 transform 影響）與字級（px），對照 docs/screenshots/polish 的目標圖 */
+async function tableMetrics(page) {
+  return page.evaluate(() => {
+    const pick = {
+      header: 'main header, header',
+      turnPill: 'header [role="status"]',
+      statValue: 'header p.font-display',
+      leave: 'header button',
+      summaryWinner: 'section[aria-label="上一輪結算"] p:nth-of-type(2)',
+      summaryRemoved: 'section[aria-label="上一輪結算"] p:last-of-type',
+      handName: 'section[aria-label="我的手牌"] h3',
+      handSubtitle: 'section[aria-label="我的手牌"] h3 + p',
+      handCard: 'section[aria-label="我的手牌"] .flex.justify-center > *',
+      oppAvatar: '.rounded-full.w-12',
+      oppName: 'p.font-body.font-bold',
+      oppHandChip: '.w-9.h-11',
+    };
+    const out = {};
+    const size = (el) => ({ w: el.offsetWidth, h: el.offsetHeight, font: parseFloat(getComputedStyle(el).fontSize) });
+    Object.entries(pick).forEach(([key, sel]) => {
+      const el = document.querySelector(sel);
+      if (!el) return;
+      out[key] = size(el);
+    });
+    const byText = (tag, test) => [...document.querySelectorAll(tag)].find((el) => test(el.textContent.trim()));
+    const extra = {
+      draw: byText('button', (t) => t === '抽牌'),
+      removed: byText('p', (t) => t.startsWith('公開移除')),
+    };
+    Object.entries(extra).forEach(([key, el]) => {
+      if (!el) return;
+      out[key] = size(el);
+    });
+    return out;
+  });
+}
+
 /** 每位玩家一個獨立 browser context，大廳 cookie 互不影響 */
 async function newPlayer(browser, errors, options = {}) {
   const context = await browser.newContext(options);
@@ -187,6 +247,8 @@ test('大廳帳號登入、兩人整場（桌機 1440＋手機 390）、伺服�
   await joinAndReady(b);
   await shot(a, '05-waiting-room');
   await shot(b, 'm05-waiting-room-mobile');
+  await checkLayout(a, 'waiting-desktop');
+  await checkLayout(b, 'waiting-mobile');
 
   // 4. 開局；不是自己回合的玩家直接送 DRAW_CARD 被伺服器拒絕
   await a.getByRole('button', { name: '開始遊戲' }).click();
@@ -194,8 +256,8 @@ test('大廳帳號登入、兩人整場（桌機 1440＋手機 390）、伺服�
   await expect(b.getByRole('region', { name: '我的手牌' })).toBeVisible();
   await shot(a, '06-table-ming');
   await shot(b, 'm07-table-hua-mobile');
-  evidence.checks.mobileTableScrollWidth = await b.evaluate(() => document.documentElement.scrollWidth);
-  expect(evidence.checks.mobileTableScrollWidth).toBeLessThanOrEqual(390);
+  await checkLayout(a, 'table-desktop');
+  await checkLayout(b, 'table-mobile');
 
   const minghasDraw = await a.getByRole('button', { name: '抽牌', exact: true }).isVisible();
   const idlePage = minghasDraw ? b : a;
@@ -212,12 +274,40 @@ test('大廳帳號登入、兩人整場（桌機 1440＋手機 390）、伺服�
   evidence.checks.outOfTurnDraw = { uid: idle.auth.data.user.uid, reply: outOfTurn };
   evidence.checks.createWhileSeated = forgedName;
 
-  // 5. 兩人只用畫面打完整場
-  evidence.checks.actions = await playToEnd([a, b]);
+  // 5. 兩人只用畫面打完整場；第一輪結束時截輪結算與記牌表
+  let summaryShot = false;
+  evidence.checks.actions = await playToEnd([a, b], async () => {
+    if (summaryShot) return;
+    const summaries = [a, b].map((p) => p.getByRole('status', { name: '上一輪結算' }));
+    if (!(await summaries[0].isVisible()) || !(await summaries[1].isVisible())) return;
+    summaryShot = true;
+    await expect(a.getByRole('region', { name: '記牌' })).toBeVisible();
+    evidence.checks.roundSummaryText = await summaries[0].innerText();
+    evidence.checks.metrics = { desktop: await tableMetrics(a), mobile: await tableMetrics(b) };
+    await shot(a, '07b-round-summary');
+    await shot(b, 'm07b-round-summary-mobile');
+    await b.getByRole('region', { name: '記牌' }).scrollIntoViewIfNeeded();
+    await shot(b, 'm07c-card-tracker-mobile');
+    await checkLayout(a, 'round-summary-desktop');
+    await checkLayout(b, 'round-summary-mobile');
+  });
+  expect(summaryShot, '整場中至少看到一次輪結算').toBe(true);
   for (const p of [a, b]) await expect(p.getByRole('dialog', { name: '遊戲結束' })).toBeVisible();
   await shot(a, '08-finished-ming');
   await shot(b, 'm08-finished-hua-mobile');
+  await checkLayout(a, 'finished-desktop');
+  await checkLayout(b, 'finished-mobile');
   evidence.checks.finishedText = await a.getByRole('dialog', { name: '遊戲結束' }).innerText();
+
+  // 5b. 房主按「再來一局」，兩人同時回到等待室；非房主只看到等待提示
+  await expect(a.getByRole('dialog', { name: '遊戲結束' }).getByRole('button', { name: '再來一局' })).toBeVisible();
+  await expect(b.getByRole('dialog', { name: '遊戲結束' })).toContainText('等待房主決定是否再來一局');
+  await a.getByRole('dialog', { name: '遊戲結束' }).getByRole('button', { name: '再來一局' }).click();
+  await expect(a.getByRole('button', { name: '開始遊戲' })).toBeVisible();
+  await expect(b.getByRole('button', { name: '準備' })).toBeVisible();
+  await shot(a, '08b-rematch-waiting');
+  await shot(b, 'm08b-rematch-waiting-mobile');
+  evidence.checks.rematch = { hostBackToWaiting: true, guestBackToWaiting: true };
 
   // 6. 未登入的連線不能做任何事；票證錯誤時伺服器以 4401 關閉
   const anon = new WebSocket(WS_URL);
@@ -267,7 +357,8 @@ test('大廳帳號登入、兩人整場（桌機 1440＋手機 390）、伺服�
   await shot(m, '12-real-ticket-after-wrong');
 
   // 8. 登出會一併登出大廳；阿明再從大廳登入，回到同一個 uid
-  await a.getByRole('dialog', { name: '遊戲結束' }).getByRole('button', { name: '返回大廳' }).click();
+  a.once('dialog', (dialog) => dialog.accept());
+  await a.getByRole('button', { name: '離開房間' }).click();
   await expectInLobby(a, ming);
   await shot(a, '13a-back-to-lobby');
   const beforeUid = evidence.checks.outOfTurnDraw.uid;
@@ -315,8 +406,9 @@ WHERE u.email IN (${emails.map((e) => `'${e}'`).join(', ')}) GROUP BY u.id ORDER
   const roomPlayers = Object.values(room.value.players).map((p) => ({ id: p.id, name: p.name, isHost: p.isHost }));
   expect(roomPlayers.every((p) => lobbyIds.has(p.id))).toBe(true);
   evidence.checks.storage = { file: storage.file, status: room.value.status, consumedTickets: tickets.length, players: roomPlayers };
-  expect(room.value.status).toBe('finished');
-  await dbShot(browser, `${OUT}/d02-db-lovehub-storage.png`, 'LoveHub Durable Object storage（wrangler dev 本機 SQLite）', `檔案：${storage.file}。房間玩家 id = lobby-<大廳 users.id>、暱稱等於大廳暱稱；每張用過的票證留一筆 jti。`, [
+  expect(room.value.status).toBe('waiting');
+  expect(roomPlayers.map((p) => p.name)).toEqual([hua.name]);
+  await dbShot(browser, `${OUT}/d02-db-lovehub-storage.png`, 'LoveHub Durable Object storage（wrangler dev 本機 SQLite）', `檔案：${storage.file}。再來一局後房間回到 waiting、阿明離開只剩小花；房間玩家 id = lobby-<大廳 users.id>、暱稱等於大廳暱稱；每張用過的票證留一筆 jti。`, [
     section(storage.sql, storage.rows.map((r) => ({ key: r.key, summary: r.summary }))),
     section(`room:${roomId} 的 players`, roomPlayers),
   ]);
