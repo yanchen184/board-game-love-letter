@@ -112,5 +112,5 @@
 | 還原存檔保留牌堆 | ENG-10 | `src/__tests__/engineRegression.test.js` | ENG-10 還原存檔後牌堆內容與順序和存檔時相同 | 通過 |
 
 - ENG-4～7、ENG-10 的依據：`PLANNING.md`「Handmaid: Protection until next turn」、`INITIAL.md` 侍女說明、AEG 2012 版規則書；線上對戰已有相同行為（PLAY-11、PLAY-15、PLAY-17）。
-- 「通過」為本次 `npx vitest run` 的結果（22 個測試檔、431 個測試全數通過）。
+- 「通過」為本次 `npx vitest run` 的結果（28 個測試檔、495 個測試全數通過）。
 - `src/__tests__/GameState.test.js`、`gameFlow.test.js` 另有對應單元測試。

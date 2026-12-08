@@ -132,7 +132,7 @@
 | 再來一局 | ROOM-12 | `src/__tests__/onlineRoom.test.js` | 非房主、非成員或未結束的房間不能再來一局 | 通過 |
 | 再來一局 | ROOM-12 | `worker/test/loveServer.test.js` | 再來一局：房主把結束的房間帶回等待中；已坐到別間的玩家不保留 | 通過 |
 
-- 「通過」為本次 `npx vitest run` 的結果（22 個測試檔、431 個測試全數通過）；roundtrip 為本機對測試大廳跑的結果（1 passed，1.2 分鐘）。
+- 「通過」為本次 `npx vitest run` 的結果（28 個測試檔、495 個測試全數通過）；roundtrip 為本機對測試大廳跑的結果（1 passed，1.2 分鐘）。
 - ROOM-5（只寫 `host` 的舊房間）已撤銷：房間只能經 `CREATE_ROOM` 建立，`createRoomData` 一定同時寫 `host` 與 `hostId`。`hostOf` 仍以 `host ?? hostId` 判斷房主。
 - 三人以上的局輪到者離開後換下一位，見 PLAY-21。
 - 同時加入（CONC-1）沒有測試；斷線不會讓玩家離開房間，只在畫面標示離線（SEC-6）。

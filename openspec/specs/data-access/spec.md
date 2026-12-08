@@ -2,7 +2,7 @@
 
 ## Purpose
 
-對局資料的存放位置與客戶端能拿到什麼，依 `worker/index.js`、`worker/loveServer.js` 與 `src/services/onlineTable.js`。
+對局資料的存放位置與客戶端能拿到什麼，依 `worker/index.js`、`worker/loveServer.js`、`worker/rangeResponse.js` 與 `src/services/onlineTable.js`。
 
 所有資料都在 Cloudflare Durable Object `LoveHub` 的 storage，全站共用一個實例（`LOVE_HUB.idFromName('global')`）。客戶端不能直接讀寫 storage，只能經 `wss://<網域>/ws` 送訊息：
 
@@ -83,6 +83,20 @@
 - **WHEN** 客戶端送出超過 4096 bytes 的訊息；另一條連線送出 `PING` 與壞掉的 JSON
 - **THEN** 前者連線被關閉；後者只收到一則 `PONG`
 
+### Requirement: 影片分段下載
+
+`/media/*` 的請求 SHALL 先經 Worker（`wrangler.toml` 的 `run_worker_first`），由 `worker/rangeResponse.js` 處理 `Range`：單段範圍回 206 與 `Content-Range`，起點超出檔案回 416，多段或格式不符時忽略並回完整 200；所有 200 回應帶 `Accept-Ranges: bytes`。
+
+#### Scenario: 播放器只要一段（MED-1）
+
+- **WHEN** 瀏覽器對 `/media/promo.mp4` 送 `Range: bytes=10-19`
+- **THEN** 回 206、`Content-Range: bytes 10-19/<檔案大小>`，內容只有那 10 個位元組
+
+#### Scenario: 範圍超出檔案（MED-1）
+
+- **WHEN** `Range` 的起點大於等於檔案大小
+- **THEN** 回 416、`Content-Range: bytes */<檔案大小>`
+
 ## Evidence and limits
 
 | 需求 | 條件 | 測試檔 | 測試名稱 | 狀態 |
@@ -104,9 +118,13 @@
 | 在線狀態 | SEC-6 | `worker/test/loveServer.test.js` | 重新連線時帶回所在房間；斷線時同房玩家看到離線 | 通過 |
 | 訊息大小與格式 | SEC-7 | `worker/test/loveServer.test.js` | 過大的訊息直接關閉連線 | 通過 |
 | 訊息大小與格式 | SEC-7 | `worker/test/loveServer.test.js` | PING 回 PONG，壞掉的 JSON 忽略 | 通過 |
+| 影片分段下載 | MED-1 | `worker/test/rangeResponse.test.js` | bytes=a-b 回 206 與對應片段 | 通過 |
+| 影片分段下載 | MED-1 | `worker/test/rangeResponse.test.js` | 起點超出檔案回 416 | 通過 |
+| 影片分段下載 | MED-1 | `worker/test/rangeResponse.test.js` | 看不懂的 Range（多段）忽略，回完整 200 | 通過 |
 
-- 「通過」為本次 `npx vitest run` 的結果（22 個測試檔、431 個測試全數通過）；roundtrip 為本機對測試大廳跑的結果（1 passed，1.2 分鐘），並截圖 DO storage（`room:<id>` 狀態 `finished`、`jti:` 至少 6 筆、玩家 ID 為 `lobby-<大廳帳號>`）。
-- `worker/test/loveServer.test.js` 以記憶體假 storage 與假 WebSocket 測 `LoveServer`，不經過 Cloudflare runtime；經過 `wrangler dev` 的只有 roundtrip。
+- 「通過」為本次 `npx vitest run` 的結果（28 個測試檔、495 個測試全數通過）；roundtrip 為本機對測試大廳跑的結果（1 passed，1.2 分鐘），並截圖 DO storage（`room:<id>` 狀態 `finished`、`jti:` 至少 6 筆、玩家 ID 為 `lobby-<大廳帳號>`）。
+- MED-1 另在正式環境以 curl 驗證：`love.yanchen.app/media/promo.mp4` 帶 `Range: bytes=0-1023` 回 206、`Content-Range: bytes 0-1023/12734829`。
+- `worker/test/loveServer.test.js` 以記憶體假 storage 與假 WebSocket 測 `LoveServer`，不經過 Cloudflare runtime；經過 `wrangler dev` 的只有 roundtrip 與 MED-1 的 Range 實測（206）。
 - 沒有頻率限制：同一連線送出的請求數量不受限。
 - 全站只有一個 Durable Object 實例，所有房間與連線都在同一個實例內處理。
 - `room:<roomId>` 存完整牌局（含所有手牌），應用層沒有另外加密；手牌保密只靠伺服器端的畫面裁切。
