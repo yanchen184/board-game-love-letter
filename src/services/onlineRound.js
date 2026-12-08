@@ -193,7 +193,7 @@ export function finishRound(state, winnerIds, random = Math.random) {
   if (champion) {
     state.winner = champion;
     state.phase = 'end';
-    addLog(state, 'game_end', `🎉 ${state.players[champion].name} 贏得遊戲！`, { playerId: champion });
+    addLog(state, 'game_end', `${state.players[champion].name} 贏得遊戲！`, { playerId: champion });
     return true;
   }
   state.round += 1;

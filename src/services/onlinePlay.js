@@ -162,7 +162,7 @@ export function applyLeave(gameState, playerId, random = Math.random) {
   if (state.currentPlayerIds.length < 2) {
     state.winner = state.currentPlayerIds[0] ?? null;
     state.phase = 'end';
-    if (state.winner) addLog(state, 'game_end', `🎉 ${state.players[state.winner].name} 贏得遊戲！`);
+    if (state.winner) addLog(state, 'game_end', `${state.players[state.winner].name} 贏得遊戲！`);
     return { state, gameOver: true };
   }
   if (alive.length <= 1) return { state, gameOver: finishRound(state, alive, random) };
