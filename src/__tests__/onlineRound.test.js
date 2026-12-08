@@ -120,6 +120,13 @@ describe('finishRound / endTurn', () => {
     expect(state).toMatchObject({ winner: 'a', phase: 'end' });
   });
 
+  it('整場結束的紀錄所有人都看得到，不帶慶祝符號', () => {
+    const state = table([seat('a', { score: 6 }), seat('b')]);
+    finishRound(state, ['a']);
+    const end = state.log.find((entry) => entry.type === 'game_end');
+    expect(end.message).toBe(`${state.players.a.name} 贏得遊戲！`);
+  });
+
   it('牌堆空時比牌結算', () => {
     const state = table([seat('a', { hand: [card(8)] }), seat('b', { hand: [card(2)] })], { deck: [] });
     expect(endTurn(state, seeded(2))).toBe(false);

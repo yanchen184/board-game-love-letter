@@ -115,7 +115,7 @@ const GameTable = ({
         </section>
       </div>
       {isOver && (
-        <GameOver state={state} isHost={hostOf(room) === uid} onExit={onExit} onRematch={onRematch} />
+        <GameOver state={state} uid={uid} isHost={hostOf(room) === uid} onExit={onExit} onRematch={onRematch} />
       )}
     </div>
   );

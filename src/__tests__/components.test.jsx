@@ -57,11 +57,18 @@ describe('GameOver', () => {
   it('顯示勝者與依代幣排序的名次，並可返回大廳', () => {
     const onExit = vi.fn();
     const state = { winner: 'b', ...table([seat('a', { score: 3 }), seat('b', { score: 7 })]) };
-    render(<GameOver state={state} onExit={onExit} />);
-    expect(screen.getByText('🎉 B 贏得遊戲！')).toBeTruthy();
+    render(<GameOver state={state} uid="b" onExit={onExit} />);
+    expect(screen.getByText('🎉 你贏得遊戲！')).toBeTruthy();
     expect(screen.getAllByRole('listitem').map((li) => li.textContent)).toEqual(['B7 枚代幣', 'A3 枚代幣']);
     fireEvent.click(screen.getByRole('button', { name: '返回大廳' }));
     expect(onExit).toHaveBeenCalled();
+  });
+
+  it('落敗的玩家看到勝者名字，不顯示慶祝符號', () => {
+    const state = { winner: 'b', ...table([seat('a', { score: 3 }), seat('b', { score: 7 })]) };
+    render(<GameOver state={state} uid="a" onExit={vi.fn()} />);
+    expect(screen.getByText('B 贏得遊戲')).toBeTruthy();
+    expect(screen.queryByText(/🎉/)).toBeNull();
   });
 
   it('沒有勝者時顯示沒有勝者', () => {
