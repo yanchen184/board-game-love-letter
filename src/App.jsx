@@ -1,9 +1,10 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import ConnectionBanner from './components/common/ConnectionBanner';
 import LoginPage from './components/auth/LoginPage';
 import useRestoreSession from './components/auth/useRestoreSession';
 import GameLobby from './components/lobby/GameLobbyFirebase';
 import GameBoard from './components/game/GameBoardFirebase';
+import useResumeRoom from './components/game/useResumeRoom';
 
 /**
  * Main App component - handles routing between game screens
@@ -22,6 +23,13 @@ function App() {
     setGameId(session.roomId);
     setCurrentScreen(session.roomId ? 'game' : 'lobby');
   }, [session]);
+
+  // 斷線自動重連後，伺服器記得玩家仍在房內就回到那一局（登出後不跳轉）
+  const resumeRoom = useCallback((roomId) => {
+    setGameId(roomId);
+    setCurrentScreen((screen) => (screen === 'login' ? screen : 'game'));
+  }, []);
+  useResumeRoom(resumeRoom);
 
   // Handle successful login
   const handleLogin = (name) => {

@@ -13,7 +13,7 @@ const CardTracker = ({ state, uid }) => {
   return (
     <section aria-label="記牌" className="rounded-xl bg-black/30 backdrop-blur p-3">
       <p className="mb-2 text-xs text-royal-cream/70">還沒現身的牌（牌堆、對手手牌、蓋掉的牌）</p>
-      <ul className="grid grid-cols-4 sm:grid-cols-8 gap-2">
+      <ul className="grid grid-cols-4 sm:grid-cols-8 lg:grid-cols-4 gap-2">
         {Object.entries(CARD_DATA).map(([value, data]) => (
           <li
             key={value}

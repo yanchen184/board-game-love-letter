@@ -1,11 +1,15 @@
 import React from 'react';
 import PropTypes from 'prop-types';
+import { roomCode } from '../../services/roomCode';
 import ActionError from './ActionError';
 
 const PANEL = 'bg-white/90 backdrop-blur rounded-2xl p-4 sm:p-6 mb-6 shadow-2xl';
 
 /** 等待開局的房間：玩家列表、準備與開始 */
-const WaitingRoom = ({ room, uid, error, onReady, onStart, onLeave }) => {
+const WaitingRoom = ({
+  room, roomId, uid, error, onReady, onStart, onLeave,
+}) => {
+  const code = roomCode(roomId ?? room.id);
   const players = Object.values(room.players || {});
   const isHost = (room.host ?? room.hostId) === uid;
   const me = room.players?.[uid];
@@ -17,7 +21,11 @@ const WaitingRoom = ({ room, uid, error, onReady, onStart, onLeave }) => {
         <div className={`${PANEL} flex items-center justify-between gap-4`}>
           <div className="min-w-0">
             <h1 className="font-display text-2xl sm:text-3xl text-royal-purple mb-1 truncate">{room.name}</h1>
-            {room.id && <p className="text-ink/60 text-sm">房間 ID: {room.id.slice(0, 12)}</p>}
+            {code && (
+              <p className="text-ink/70 text-base">
+                房號 <span data-testid="room-code" className="font-mono font-bold tracking-wider text-royal-purple">{code}</span>
+              </p>
+            )}
           </div>
           <button
             type="button"
@@ -102,6 +110,7 @@ WaitingRoom.propTypes = {
     maxPlayers: PropTypes.number,
     players: PropTypes.objectOf(PropTypes.object),
   }).isRequired,
+  roomId: PropTypes.string,
   uid: PropTypes.string,
   error: PropTypes.string,
   onReady: PropTypes.func.isRequired,
@@ -110,6 +119,7 @@ WaitingRoom.propTypes = {
 };
 
 WaitingRoom.defaultProps = {
+  roomId: undefined,
   uid: undefined,
   error: null,
 };

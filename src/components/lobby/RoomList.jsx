@@ -61,17 +61,18 @@ const RoomList = ({ rooms, loading, onCreate, onJoin }) => {
 
   return (
     <div className="flex-1">
-      <div className="bg-white/60 backdrop-blur rounded-2xl p-6 mb-6 shadow-card">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center space-x-4">
-            <h2 className="font-display text-2xl text-ink">遊戲房間</h2>
+      <div className="bg-white/60 backdrop-blur rounded-2xl p-4 sm:p-6 mb-6 shadow-card">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-4">
+            <h2 className="font-display text-2xl text-ink whitespace-nowrap">遊戲房間</h2>
             <div className="flex bg-royal-cream rounded-lg p-1">
               {FILTERS.map((f) => (
                 <button
                   key={f.key}
                   type="button"
                   onClick={() => setFilter(f)}
-                  className={`px-4 py-2 rounded-md font-body text-sm transition-all ${
+                  aria-pressed={filter.key === f.key}
+                  className={`flex-1 sm:flex-none min-h-[44px] px-3 sm:px-4 rounded-md font-body text-sm whitespace-nowrap transition-all ${
                     filter.key === f.key ? 'bg-royal-purple text-white shadow-md' : 'text-ink/70 hover:text-ink'
                   }`}
                 >
@@ -84,7 +85,7 @@ const RoomList = ({ rooms, loading, onCreate, onJoin }) => {
             whileHover={{ scale: 1.05 }}
             whileTap={{ scale: 0.95 }}
             onClick={onCreate}
-            className={primaryButton}
+            className={`${primaryButton} min-h-[44px] whitespace-nowrap`}
           >
             創建房間
           </motion.button>

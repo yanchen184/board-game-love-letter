@@ -65,6 +65,7 @@ const GameBoardFirebase = ({ gameId, onLeaveGame }) => {
     return (
       <WaitingRoom
         room={room}
+        roomId={gameId}
         uid={uid}
         error={actionError}
         onReady={() => run(() => gameRoomService.toggleReady())}
