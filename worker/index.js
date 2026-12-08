@@ -10,6 +10,7 @@
 import { DurableObject } from 'cloudflare:workers';
 import { createLobbyVerifier, DEFAULT_LOBBY_ORIGIN } from './lobbyTicket.js';
 import { createLoveServer } from './loveServer.js';
+import { withRange } from './rangeResponse.js';
 
 const SWEEP_INTERVAL_MS = 60_000;
 
@@ -97,6 +98,7 @@ export default {
     if (pathname === '/ws' || pathname === '/health') {
       return env.LOVE_HUB.get(env.LOVE_HUB.idFromName('global')).fetch(request);
     }
+    if (pathname.startsWith('/media/')) return withRange(request, await env.ASSETS.fetch(request));
     return env.ASSETS.fetch(request);
   },
 };

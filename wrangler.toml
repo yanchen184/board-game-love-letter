@@ -12,7 +12,7 @@ LOBBY_ORIGIN = "https://game.yanchen.app"
 directory = "./.site"
 binding = "ASSETS"
 not_found_handling = "single-page-application"
-run_worker_first = ["/ws", "/health"]
+run_worker_first = ["/ws", "/health", "/media/*"]
 
 [[durable_objects.bindings]]
 name = "LOVE_HUB"
