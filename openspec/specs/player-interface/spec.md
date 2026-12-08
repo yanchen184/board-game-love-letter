@@ -164,6 +164,15 @@
 - **WHEN** e2e 在等待室、牌桌、輪結算與整場結束時量測
 - **THEN** `roundtrip.json` 的 `checks.layout` 每個畫面 `small` 為空且 `scrollWidth` 等於 viewport 寬
 
+### Requirement: 手牌進場動畫
+
+手牌進場 SHALL 從側面（-90°）轉到正面，任何時刻轉角不超過 90°，玩家看不到鏡像牌面；使用者偏好減少動態時只淡入不旋轉。
+
+#### Scenario: 抽到新牌（UI-19）
+
+- **WHEN** 手牌區出現一張新牌
+- **THEN** 進場過程的 rotateY 介於 -90° 到 0°；`prefers-reduced-motion: reduce` 時沒有 rotateY
+
 ## Evidence and limits
 
 | 需求 | 條件 | 測試檔 | 測試名稱 | 狀態 |
@@ -194,6 +203,8 @@
 | 整場結束後再來一局 | UI-17 | `src/__tests__/tableUi.test.jsx` | 整場結束時房主可再來一局 | 通過 |
 | 整場結束後再來一局 | UI-17 | `tests/lobby/roundtrip.ui.js` | 大廳帳號登入、兩人整場（桌機 1440＋手機 390）、伺服器權限、錯票與登出 | 通過（步驟 5b 再來一局） |
 | 觸控尺寸與版面 | UI-18 | `tests/lobby/roundtrip.ui.js` | 大廳帳號登入、兩人整場（桌機 1440＋手機 390）、伺服器權限、錯票與登出 | 通過 |
+| 手牌進場動畫 | UI-19 | `src/__tests__/cardMotion.test.js` | 進場轉角不超過 90°，不會露出鏡像牌面 | 通過 |
+| 手牌進場動畫 | UI-19 | `src/__tests__/cardMotion.test.js` | 減少動態時不旋轉，只淡入 | 通過 |
 
 - `tests/lobby/roundtrip.ui.js` 以本機 `wrangler dev` 跑大廳與情書 Worker：阿明用 1440×900、小花用 390×844，只用畫面操作打完整場。
 - 手機只測 Chromium 模擬的 390×844，沒有實機。

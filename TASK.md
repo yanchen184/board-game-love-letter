@@ -346,7 +346,8 @@
 - [x] 房主再來一局（伺服器 `REMATCH`）
 - [x] 可點元件 ≥44px、桌機 1440／手機 390 無水平捲動（e2e 量測寫進 `roundtrip.json`）
 - [x] /pixel-match：桌機與手機目標圖、量化差異表全在容差內（`docs/ACCEPTANCE.md` U-7）
-- [ ] 正式站 game.yanchen.app 以兩個既有帳號 round-trip
+- [x] 正式站 game.yanchen.app 以兩個既有帳號 round-trip（整場、輪結算、再來一局、離開）
+- [x] 手牌進場從 -90° 轉入，不再露出鏡像牌面；減少動態時只淡入
 
 ## 📝 Notes
 
