@@ -1,7 +1,8 @@
 import React, { useEffect, useRef } from 'react';
-import { motion } from 'framer-motion';
+import { motion, useReducedMotion } from 'framer-motion';
 import gsap from 'gsap';
 import PropTypes from 'prop-types';
+import { cardEnter } from './cardMotion';
 
 const cardData = {
   1: { name: '衛兵', nameEn: 'Guard', value: 1, color: 'card-guard', icon: '⚔️', count: 5 },
@@ -17,6 +18,7 @@ const cardData = {
 const CardComponent = ({ cardType, size = 'medium', isSelected = false, isHidden = false, onPlay }) => {
   const cardRef = useRef(null);
   const card = cardData[cardType];
+  const enter = cardEnter(useReducedMotion());
 
   const sizeClasses = {
     small: 'w-20 h-28',
@@ -61,9 +63,9 @@ const CardComponent = ({ cardType, size = 'medium', isSelected = false, isHidden
       role={onPlay ? 'button' : undefined}
       aria-label={`${card.value} ${card.name}`}
       aria-pressed={onPlay ? isSelected : undefined}
-      initial={{ rotateY: 180 }}
-      animate={{ rotateY: 0 }}
-      transition={{ duration: 0.6, type: 'spring' }}
+      initial={enter.initial}
+      animate={enter.animate}
+      transition={enter.transition}
       whileHover={{ scale: 1.05, rotateY: 5 }}
       whileTap={{ scale: 0.95 }}
       onClick={onPlay}
