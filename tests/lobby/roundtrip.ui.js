@@ -2,6 +2,7 @@
  * 大廳帳號端對端實測：大廳（測試大廳或 game-lobby 本身的 Worker，見 lobbyTarget.js）＋情書 Worker（wrangler dev）＋真實畫面。
  * 截圖與 roundtrip.json 寫到 SCREENSHOT_DIR。
  */
+import { randomUUID } from 'node:crypto';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { expect, test } from '@playwright/test';
@@ -15,7 +16,7 @@ const WS_URL = `${GAME.replace(/^http/, 'ws')}/ws`;
 const TICKET_URL = `${LOBBY}/api/ticket?aud=love-letter`;
 const OUT = SCREENSHOT_DIR;
 const RUN = Date.now().toString(36);
-const PASSWORD = 'love-letter-2026';
+const PASSWORD = process.env.LOBBY_TEST_PASSWORD ?? `Test-${randomUUID()}`;
 /** 只放行本機：情書 Worker（localhost:5298）與大廳（localhost:8797） */
 const LOCAL = /^(https?|wss?):\/\/(127\.0\.0\.1|localhost)[:/]/;
 // game-lobby Worker 會把 /login.html 307 轉到 /login；測試大廳直接回 /login.html
