@@ -1,24 +1,24 @@
 /**
  * 正式環境驗收待修清單：兩個大廳帳號（A 桌機 1280×720、B 手機 390×844）登入情書，
- * 截圖並量測大廳標題列、等待室房號、牌桌記牌表位置；帶 HOLD 時開局後等待外部重新部署，
- * 驗證兩人自動重連並回到同一局。帳號名稱換成「玩家 A／玩家 B」，登入欄位模糊。
+ * 截圖並量測大廳標題列、等待室房號、牌桌記牌表位置；帶 DROP 時開局後從伺服器那側關掉兩人的
+ * 對局 WebSocket（close 1012），驗證兩人自動重連並回到同一局。帳號名稱換成「玩家 A／玩家 B」，登入欄位模糊。
  *
- *   ACCOUNTS=<accounts.json> node tools/vdd/fixlist.mjs <輸出資料夾> [HOLD]
+ *   ACCOUNTS=<accounts.json> node tools/vdd/fixlist.mjs <輸出資料夾> [DROP]
  *
- * HOLD 模式開局後寫出 <輸出資料夾>/hold.flag，看到 <輸出資料夾>/go.flag 才繼續。
  * 輸出：截圖 *.png、metrics.json
  */
 import { chromium } from '@playwright/test';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { maskScript } from './mask.js';
 
 const [OUT, MODE] = process.argv.slice(2);
+const GAME_WS = /^wss:\/\/love\.yanchen\.app\/ws/;
 const LOBBY = 'https://game.yanchen.app';
 const GAME = 'https://love.yanchen.app';
 
 if (!OUT || !process.env.ACCOUNTS) {
-  console.error('用法：ACCOUNTS=<accounts.json> node tools/vdd/fixlist.mjs <輸出資料夾> [HOLD]');
+  console.error('用法：ACCOUNTS=<accounts.json> node tools/vdd/fixlist.mjs <輸出資料夾> [DROP]');
   process.exit(2);
 }
 const accounts = JSON.parse(readFileSync(process.env.ACCOUNTS, 'utf8'));
@@ -36,6 +36,14 @@ const box = async (locator) => ((await locator.count()) ? locator.first().boundi
 async function enter(browser, p) {
   p.context = await browser.newContext({ viewport: p.viewport, ...p.options, locale: 'zh-TW' });
   await p.context.addInitScript(maskScript, { aliases });
+  // 對局連線經過 Playwright 轉送；DROP 時對頁面端送出 close 1012，同伺服器重啟時瀏覽器收到的斷線
+  p.routes = [];
+  p.connections = 0;
+  await p.context.routeWebSocket(GAME_WS, (ws) => {
+    ws.connectToServer();
+    p.routes.push(ws);
+    p.connections += 1;
+  });
   const page = await p.context.newPage();
   await page.goto(`${LOBBY}/`);
   await page.locator('a[href^="/login"]:visible').first().click();
@@ -49,13 +57,17 @@ async function enter(browser, p) {
   await entry.click();
   p.game = await popup;
   const lobby = p.game.getByTestId('header-player-name');
-  const leave = p.game.getByRole('button', { name: '離開房間' });
-  await lobby.or(leave).first().waitFor({ timeout: 30000 });
-  if (await leave.isVisible()) {
-    p.game.once('dialog', (d) => d.accept());
-    await leave.click();
-    await lobby.waitFor({ timeout: 30000 });
+  // 上次留在房間或對局裡時先離開；對手同時離開會跳出結束視窗，所以每輪重新找按鈕
+  const leave = p.game.getByRole('button', { name: /^(返回大廳|離開房間|離開遊戲)$/ });
+  p.game.on('dialog', (d) => d.accept().catch(() => {}));
+  await lobby.or(leave.first()).first().waitFor({ timeout: 30000 });
+  for (let i = 0; i < 5 && !(await lobby.isVisible()); i += 1) {
+    const back = p.game.getByRole('button', { name: '返回大廳' });
+    const target = (await back.isVisible()) ? back : leave.first();
+    await target.click({ timeout: 5000 }).catch(() => {});
+    await lobby.waitFor({ timeout: 5000 }).catch(() => {});
   }
+  await lobby.waitFor({ timeout: 5000 });
   await sleep(1500);
 }
 
@@ -102,10 +114,10 @@ try {
   await a.game.getByRole('button', { name: '2 人', exact: true }).click();
   await a.game.locator('form button[type=submit]').click();
   await a.game.getByRole('heading', { name: '待修驗收' }).waitFor();
-  const join = b.game.getByRole('button', { name: '加入遊戲' }).first();
-  await join.waitFor({ timeout: 20000 });
+  const joinButton = b.game.getByRole('button', { name: '加入遊戲' }).first();
+  await joinButton.waitFor({ timeout: 20000 });
   await shot(b.game, 'B-roomlist-390');
-  await join.click();
+  await joinButton.click();
   await b.game.getByRole('button', { name: '準備', exact: true }).waitFor();
   await sleep(800);
   const codeA = a.game.getByTestId('room-code');
@@ -131,16 +143,15 @@ try {
   await shot(a.game, 'A-table-1440x900');
   await a.game.setViewportSize(a.viewport);
 
-  if (MODE === 'HOLD') {
+  if (MODE === 'DROP') {
     const before = { A: await tableStats(a.game), B: await tableStats(b.game) };
     const banners = { A: false, B: false };
     for (const p of players) {
       p.game.getByTestId('connection-banner').waitFor({ timeout: 600000 }).then(() => { banners[p.key] = true; }).catch(() => {});
     }
-    writeFileSync(join(OUT, 'hold.flag'), `${Date.now()}\n`);
-    console.log('HOLD：等待 go.flag');
-    while (!existsSync(join(OUT, 'go.flag'))) await sleep(1000);
-    const deployedAt = Date.now();
+    const droppedAt = Date.now();
+    const connectionsBefore = { A: a.connections, B: b.connections };
+    await Promise.all(players.flatMap((p) => p.routes.splice(0).map((route) => route.close({ code: 1012, reason: 'service restart' }))));
     await Promise.all(players.map((p) => p.game.getByTestId('connection-banner').waitFor({ timeout: 60000 }).catch(() => {})));
     await Promise.all(players.map((p) => shot(p.game, `${p.key}-reconnecting`).catch(() => {})));
     await Promise.all(players.map((p) => p.game.getByTestId('connection-banner').waitFor({ state: 'hidden', timeout: 90000 })));
@@ -149,7 +160,8 @@ try {
     await Promise.all(players.map((p) => handOf(p.game).waitFor({ timeout: 15000 })));
     metrics.reconnect = {
       bannerShown: banners,
-      recoveredSeconds: Math.round((recoveredAt - deployedAt) / 1000),
+      connections: { before: connectionsBefore, after: { A: a.connections, B: b.connections } },
+      recoveredSeconds: Math.round((recoveredAt - droppedAt) / 1000),
       tableBefore: before,
       tableAfter: { A: await tableStats(a.game), B: await tableStats(b.game) },
       handVisible: { A: await handOf(a.game).isVisible(), B: await handOf(b.game).isVisible() },
@@ -172,7 +184,6 @@ try {
   for (const p of [b, a]) {
     const leave = p.game.getByRole('button', { name: /離開/ }).first();
     if (await leave.count()) {
-      p.game.once('dialog', (d) => d.accept());
       await leave.click().catch(() => {});
       await sleep(1500);
     }
