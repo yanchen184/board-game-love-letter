@@ -71,6 +71,7 @@
 
 - `docs/lobby-sso.md`：大廳登入與對局伺服器的驗證紀錄
 - `docs/ACCEPTANCE.md`：驗收清單（邏輯、遊戲性、UI／UX 像素對齊差異表）
+- 影片：https://html.yanchen.app/love-letter-videos/ （宣傳片＋驗收片，製作工具在 `tools/vdd/`）
 - `openspec/specs/`：現況規格
 - `PLANNING.md`、`TASK.md`、`INITIAL.md`
 
