@@ -21,7 +21,8 @@
     "lint": "eslint src/game --ext js,jsx --report-unused-disable-directives --max-warnings 0",
     "lint:fix": "eslint src/game --ext js,jsx --fix",
     "dev:server": "npm run build:site && npx --yes wrangler@4.171.0 dev --local --port 8787",
-    "sim": "vitest run src/__tests__/balance.test.js"
+    "sim": "vitest run src/__tests__/balance.test.js",
+    "test:rules": "cd firebase-rules && npx --yes firebase-tools@15.34.0 emulators:exec --only database,firestore --project demo-rules \"node test/check-rules.mjs\""
   },
   "dependencies": {
     "framer-motion": "^12.23.24",
