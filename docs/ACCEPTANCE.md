@@ -74,6 +74,15 @@
 | P-3 | 正式站用兩個既有帳號 round-trip 打一場、按再來一局 | Playwright 對 https://game.yanchen.app，截圖（不含密碼） |
 | P-4 | openspec strict validate 通過 | `npx -y @fission-ai/openspec@2.1.0 validate --specs --strict` |
 
+## 5. VDD 影片
+
+播放頁：https://html.yanchen.app/love-letter-videos/ （宣傳片約 60 秒、驗收片 1–2 分鐘，正式環境真實畫面，兩位玩家雙視角）。
+
+| 影片 | 網址 | 產生方式 |
+|------|------|----------|
+| 宣傳片 | https://love.yanchen.app/media/promo.mp4 | `tools/vdd/record.mjs` 錄影 → `sync.mjs` → `compose.mjs <take> promo` |
+| 驗收片 | https://love.yanchen.app/media/acceptance.mp4 | 同上，`compose.mjs <take> acceptance` |
+
 ## 與規則書（AEG 2012）的差異
 
 | 項目 | 本作 | 依據 |
