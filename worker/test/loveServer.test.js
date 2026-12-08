@@ -217,6 +217,29 @@ describe('loveServer 房間與牌局', () => {
     assert.equal((await h.request(a, 'CREATE_ROOM', { roomName: '第三間', maxPlayers: 2 })).ok, true);
   });
 
+  it('再來一局：房主把結束的房間帶回等待中；已坐到別間的玩家不保留', async () => {
+    await h.request(b, 'JOIN_ROOM', { roomId });
+    await h.request(b, 'TOGGLE_READY', { roomId });
+    await h.request(a, 'START_GAME', { roomId });
+    assert.equal((await h.request(a, 'REMATCH', { roomId })).error, '遊戲還沒結束');
+    h.storage.data.set(`room:${roomId}`, { ...h.storage.data.get(`room:${roomId}`), status: 'finished' });
+    assert.equal((await h.request(b, 'REMATCH', { roomId })).error, '只有房主可以再來一局');
+
+    await h.request(a, 'WATCH', { roomId });
+    assert.equal((await h.request(a, 'REMATCH', { roomId })).ok, true);
+    const view = h.lastTable(a);
+    assert.equal(view.status, 'waiting');
+    assert.equal(view.gameState, undefined);
+    assert.deepEqual(Object.keys(view.players).sort(), ['lobby-user-a', 'lobby-user-b']);
+    assert.equal(view.players['lobby-user-b'].isReady, false);
+
+    h.storage.data.set(`room:${roomId}`, { ...h.storage.data.get(`room:${roomId}`), status: 'finished' });
+    const other = (await h.request(b, 'CREATE_ROOM', { roomName: '另一房', maxPlayers: 2 })).data.roomId;
+    assert.equal((await h.request(a, 'REMATCH', { roomId })).ok, true);
+    assert.deepEqual(Object.keys(h.lastTable(a).players), ['lobby-user-a']);
+    assert.equal(h.storage.data.get('user:lobby-user-b'), other);
+  });
+
   it('不支援的操作拒絕', async () => {
     assert.equal((await h.request(a, 'DELETE_EVERYTHING')).error, '不支援的操作');
   });

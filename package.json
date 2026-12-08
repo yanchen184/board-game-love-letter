@@ -20,7 +20,8 @@
     "test:lobby": "npx playwright test --config tests/lobby/playwright.config.js",
     "lint": "eslint src/game --ext js,jsx --report-unused-disable-directives --max-warnings 0",
     "lint:fix": "eslint src/game --ext js,jsx --fix",
-    "dev:server": "npm run build:site && npx --yes wrangler@4.171.0 dev --local --port 8787"
+    "dev:server": "npm run build:site && npx --yes wrangler@4.171.0 dev --local --port 8787",
+    "sim": "vitest run src/__tests__/balance.test.js"
   },
   "dependencies": {
     "framer-motion": "^12.23.24",

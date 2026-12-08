@@ -138,3 +138,36 @@ describe('finishRound / endTurn', () => {
     expect(state.currentPlayerIndex).toBe(1);
   });
 });
+
+describe('finishRound 的 lastRound 結算紀錄', () => {
+  it('比牌時揭示存活者手牌、棄牌總和與移除牌', () => {
+    const state = table([
+      seat('a', { hand: [card(5)], discardPile: [card(1), card(4)] }),
+      seat('b', { hand: [card(5)], discardPile: [card(2)] }),
+      seat('c', { isAlive: false, discardPile: [card(3)] }),
+    ], { deck: [], round: 3 });
+    endTurn(state, seeded(3));
+    expect(state.lastRound).toEqual({
+      round: 3,
+      reason: 'showdown',
+      winnerIds: ['a'],
+      reveals: [
+        { playerId: 'a', name: 'a', card: card(5), discardTotal: 5 },
+        { playerId: 'b', name: 'b', card: card(5), discardTotal: 2 },
+      ],
+      removedCard: card(2),
+    });
+  });
+
+  it('只剩一人時不揭示勝者手牌', () => {
+    const state = table([seat('a', { isAlive: false }), seat('b', { hand: [card(1)] })]);
+    endTurn(state, seeded(2));
+    expect(state.lastRound).toMatchObject({ round: 1, reason: 'last-standing', winnerIds: ['b'], reveals: [] });
+  });
+
+  it('整場結束時也留下最後一輪紀錄', () => {
+    const state = table([seat('a', { score: 6, hand: [card(8)] }), seat('b', { hand: [card(1)] })], { deck: [] });
+    expect(endTurn(state)).toBe(true);
+    expect(state.lastRound.winnerIds).toEqual(['a']);
+  });
+});

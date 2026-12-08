@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  createRoomData, joinRoomData, leaveRoomData, playData, startGameData, toggleReadyData,
+  createRoomData, joinRoomData, leaveRoomData, playData, rematchData, startGameData, toggleReadyData,
 } from '../services/onlineRoom';
 
 const NOW = 1000;
@@ -83,5 +83,33 @@ describe('playData', () => {
   it('rejects non-members and games that have not started', () => {
     expect(() => playData(room(), 'x', NOW, { cardIndex: 0 })).toThrow('不在這個房間');
     expect(() => playData(room(), 'a', NOW, { cardIndex: 0 })).toThrow('尚未開始');
+  });
+});
+
+describe('rematchData', () => {
+  const finished = () => {
+    const started = startGameData(toggleReadyData(joinRoomData(room(3), 'b', 'B', NOW + 1), 'b'), 'a', NOW, fixed);
+    return { ...started, status: 'finished', finishedAt: NOW + 5 };
+  };
+
+  it('房主把已結束的房間帶回等待中，保留座位且只有房主準備', () => {
+    const next = rematchData(finished(), 'a');
+    expect(next.status).toBe('waiting');
+    expect(next.gameState).toBeUndefined();
+    expect(next.finishedAt).toBeUndefined();
+    expect(next.startedAt).toBeUndefined();
+    expect(Object.keys(next.players)).toEqual(['a', 'b']);
+    expect(next.players.a.isReady).toBe(true);
+    expect(next.players.b.isReady).toBe(false);
+  });
+
+  it('已坐到別間的玩家不保留座位', () => {
+    expect(Object.keys(rematchData(finished(), 'a', ['b']).players)).toEqual(['a']);
+  });
+
+  it('非房主、非成員或未結束的房間不能再來一局', () => {
+    expect(() => rematchData(finished(), 'b')).toThrow('只有房主');
+    expect(() => rematchData(finished(), 'x')).toThrow('不在這個房間');
+    expect(() => rematchData(room(), 'a')).toThrow('遊戲還沒結束');
   });
 });

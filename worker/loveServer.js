@@ -6,7 +6,7 @@
 
 import { CLOCK_SKEW_SECONDS, TicketError } from './lobbyTicket.js';
 import {
-  createRoomData, drawData, joinRoomData, leaveRoomData, playData, startGameData, toggleReadyData,
+  createRoomData, drawData, joinRoomData, leaveRoomData, playData, rematchData, startGameData, toggleReadyData,
 } from '../src/services/onlineRoom.js';
 import { lobbySummary, splitRoom, viewRoom } from '../src/services/onlineTable.js';
 
@@ -186,6 +186,16 @@ export function createLoveServer({ storage, sockets, verify, now = () => Date.no
     },
     async START_GAME({ uid }, data) {
       await mutateExisting(requireRoomId(data.roomId), (room) => startGameData(room, uid, now(), random));
+      return { ok: true };
+    },
+    async REMATCH({ uid }, data) {
+      const roomId = requireRoomId(data.roomId);
+      await assertNotSeatedElsewhere(uid, roomId);
+      const room = await storage.get(roomKey(roomId));
+      const memberIds = Object.keys(room?.players ?? {});
+      const seats = await Promise.all(memberIds.map((id) => storage.get(userKey(id))));
+      const absentIds = memberIds.filter((id, i) => seats[i] !== roomId);
+      await mutateExisting(roomId, (current) => rematchData(current, uid, absentIds));
       return { ok: true };
     },
     async DRAW_CARD({ uid }, data) {
