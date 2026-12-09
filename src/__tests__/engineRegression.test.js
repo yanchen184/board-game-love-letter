@@ -69,11 +69,11 @@ describe('rules-engine', () => {
     expect(determineRoundWinner(players).id).toBe('p0');
   });
 
-  it('ENG-9 規則不明（未改）：兩人局只移除 3 張，與線上版 1 暗 + 3 明不同', () => {
+  it('ENG-9 兩人局移除 4 張（1 張蓋牌 + 3 張公開），與線上版相同', () => {
     const { game } = setup([[], []], []);
     game.startNewRound();
-    expect(game.removedCards).toHaveLength(3);
-    expect(game.deck.size).toBe(11);
+    expect(game.removedCards).toHaveLength(4);
+    expect(game.deck.size).toBe(10);
   });
 
   it('ENG-10 還原存檔後牌堆內容與順序和存檔時相同', () => {

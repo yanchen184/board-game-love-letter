@@ -108,9 +108,9 @@ export const GAME_RULES = {
     3: 5,
     4: 4,
   },
-  // Cards removed face-down at start based on player count
+  // 每輪開局移除的牌數：1 張蓋牌；兩人局另外公開移除 3 張（AEG 2012 規則書）
   CARDS_REMOVED: {
-    2: 3,
+    2: 4,
     3: 1,
     4: 1,
   },

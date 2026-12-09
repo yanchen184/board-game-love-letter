@@ -92,8 +92,16 @@ export function createLoveServer({ storage, sockets, verify, now = () => Date.no
     });
   }
 
+  // 房間操作要跨多次 storage 讀寫（查座位 → 改房間 → 記座位），一律排進同一列依序執行
+  let pending = Promise.resolve();
+  function inOrder(task) {
+    const run = pending.then(task);
+    pending = run.catch(() => {});
+    return run;
+  }
+
   /**
-   * 讀房間 → 套規則 → 寫回並推播。DO 單執行緒，這段沒有對外 I/O，不會和其他請求交錯。
+   * 讀房間 → 套規則 → 寫回並推播。只在 inOrder 裡呼叫。
    * @param {(room: Object|null) => Object|null} apply - 回傳 null 表示刪除
    */
   async function mutateRoom(roomId, apply) {
@@ -234,7 +242,7 @@ export function createLoveServer({ storage, sockets, verify, now = () => Date.no
     if (type === 'WATCH') return watch(ws, session, data);
     const action = Object.hasOwn(actions, type) ? actions[type] : null;
     if (!action) throw new RequestError('不支援的操作');
-    return action(session, data);
+    return inOrder(() => action(session, data));
   }
 
   /** 每條連線的 token bucket；超過時回 false */
@@ -308,7 +316,7 @@ export function createLoveServer({ storage, sockets, verify, now = () => Date.no
    * 定期清理（DO alarm 呼叫）：關掉逾時未登入的連線；刪除結束超過 10 分鐘、或沒人在線且 30 分鐘沒動的房間。
    * @returns {Promise<boolean>} 還有連線或房間時回 true，表示要再排下一次
    */
-  async function sweep() {
+  const sweep = () => inOrder(async () => {
     const at = now();
     sockets.all()
       .filter(({ session }) => !session?.uid && at - (session?.connectedAt ?? 0) > AUTH_TIMEOUT_MS)
@@ -324,7 +332,7 @@ export function createLoveServer({ storage, sockets, verify, now = () => Date.no
     }
     if (stale.length) await pushLobby();
     return sockets.all().length > 0 || rooms.length > stale.length;
-  }
+  });
 
   return { receive, disconnect, sweep };
 }

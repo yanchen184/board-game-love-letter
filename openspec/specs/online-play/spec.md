@@ -193,7 +193,7 @@
 
 ### Requirement: 同時送出操作
 
-同一房間的操作 SHALL 依序結算，每個操作都以前一個操作的結果驗證。目前所有房間都在同一個 Durable Object 內處理，`mutateRoom` 從讀取房間到寫回之間沒有對外 I/O。
+同一房間的操作 SHALL 依序結算，每個操作都以前一個操作的結果驗證。伺服器把每個房間操作與逾時清理排進同一列（`inOrder`），前一個操作寫回後才處理下一個。
 
 #### Scenario: 搶最後一個座位（CONC-1）
 
@@ -274,14 +274,13 @@
 | 輪結算紀錄 | PLAY-22 | `src/__tests__/onlineRound.test.js` | 比牌時揭示存活者手牌、棄牌總和與移除牌 | 通過 |
 | 輪結算紀錄 | PLAY-22 | `src/__tests__/onlineRound.test.js` | 整場結束時也留下最後一輪紀錄 | 通過 |
 | 輪結算紀錄 | PLAY-23 | `src/__tests__/onlineRound.test.js` | 只剩一人時不揭示勝者手牌 | 通過 |
-| 同時送出操作 | CONC-1 | — | — | 未覆蓋（舊 emulator 測試已隨 Firebase 移除） |
-| 同時送出操作 | CONC-2 | — | — | 未覆蓋（舊 emulator 測試已隨 Firebase 移除） |
-| 同時送出操作 | CONC-3 | — | — | 未覆蓋（舊 emulator 測試已隨 Firebase 移除） |
-| 同時送出操作 | CONC-4 | — | — | 未覆蓋（舊 emulator 測試已隨 Firebase 移除） |
+| 同時送出操作 | CONC-1 | `worker/test/loveServer.test.js` | 兩人同時加入最後一個座位，一人成功、另一人收到房間已滿且沒有記座位 | 通過 |
+| 同時送出操作 | CONC-2 | `worker/test/loveServer.test.js` | 同一位玩家同時送出兩次出牌，只有一次生效，手牌剩 1 張 | 通過 |
+| 同時送出操作 | CONC-3 | `worker/test/loveServer.test.js` | 同一位玩家同時送出兩次抽牌，只有一次生效，牌堆只少 1 張 | 通過 |
+| 同時送出操作 | CONC-4 | `worker/test/loveServer.test.js` | 房主開局同時有人離座，房間成員與出牌順序一致、離座者不在牌局中 | 通過 |
 
-- 「通過」為本次 `npx vitest run` 的結果（28 個測試檔、495 個測試全數通過）；roundtrip 為本機對測試大廳（`tests/lobby/fakeLobby.mjs`）跑的結果（1 passed，1.2 分鐘）。
+- 「通過」為本次 `npx vitest run` 的結果（31 個測試檔、520 個測試全數通過；`npx vitest run worker/` 46 個測試通過）；roundtrip 為本機對測試大廳（`tests/lobby/fakeLobby.mjs`）跑的結果（1 passed，1.2 分鐘）。
 - 出牌順序依加入房間的時間（`startGameData`），第一局由最早加入者（房主）先手。
-- 規則測試直接呼叫純函式，不經過 Durable Object；`worker/test/loveServer.test.js` 只測到開局，沒有送 `DRAW_CARD`、`PLAY_CARD`。經伺服器的抽牌與出牌只有 roundtrip 的兩人整場覆蓋（含一次不是自己回合的 `DRAW_CARD`），三、四人局沒有端到端測試。
+- 規則測試直接呼叫純函式，不經過 Durable Object；經伺服器的抽牌與出牌由 roundtrip 的兩人整場、multiplayer 的三人與四人整場覆蓋；`worker/test/loveServer.test.js` 另外測同時送出的 `DRAW_CARD`、`PLAY_CARD`。
 - 牧師看到的牌記在出牌者座位的 `peek`，只出現在出牌者自己的牌桌畫面（見 SEC-3），畫面見 UI-12。
-- CONC 的依序結算依賴單一 DO 的單執行緒處理，目前沒有測試同時送出的請求。
 - 三人以上的局有人離座後，勝利所需代幣依剩下人數重算（例如 3 人變 2 人時由 5 枚變 7 枚）；規則書沒有規定中途離座，未改。

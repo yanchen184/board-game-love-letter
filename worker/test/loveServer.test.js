@@ -245,6 +245,96 @@ describe('loveServer 房間與牌局', () => {
   });
 });
 
+describe('loveServer 同時送出的操作依序結算', () => {
+  let h;
+  let a;
+  let b;
+  let roomId;
+  const room = () => h.storage.data.get(`room:${roomId}`);
+  const HANDMAID = { value: 4, name: '侍女', nameEn: 'Handmaid' };
+
+  async function startTwoPlayer() {
+    await h.request(b, 'JOIN_ROOM', { roomId });
+    await h.request(b, 'TOGGLE_READY', { roomId });
+    assert.equal((await h.request(a, 'START_GAME', { roomId })).ok, true);
+    const { gameState } = room();
+    return gameState.currentPlayerIds[gameState.currentPlayerIndex];
+  }
+
+  beforeEach(async () => {
+    h = harness();
+    a = await h.login('user-a', '阿明');
+    b = await h.login('user-b', '小美');
+    roomId = (await h.request(a, 'CREATE_ROOM', { roomName: '同時房', maxPlayers: 2 })).data.roomId;
+  });
+
+  it('兩人同時搶最後一個座位：一人加入，另一人收到房間已滿（CONC-1）', async () => {
+    const c = await h.login('user-c', '阿華');
+    const replies = await Promise.all([
+      h.request(b, 'JOIN_ROOM', { roomId }),
+      h.request(c, 'JOIN_ROOM', { roomId }),
+    ]);
+    assert.deepEqual(replies.map((r) => r.ok).sort(), [false, true]);
+    assert.equal(replies.find((r) => !r.ok).error, '房間已滿');
+    assert.equal(Object.keys(room().players).length, 2);
+    const loserUid = replies[0].ok ? 'lobby-user-c' : 'lobby-user-b';
+    assert.equal(h.storage.data.has(`user:${loserUid}`), false);
+  });
+
+  it('輪到的玩家同時送出兩次出牌，只有一次成功（CONC-2）', async () => {
+    const uid = await startTwoPlayer();
+    const ws = uid === 'lobby-user-a' ? a : b;
+    await h.request(ws, 'DRAW_CARD', { roomId });
+    const current = room();
+    current.gameState.players[uid].hand = [HANDMAID, HANDMAID];
+    h.storage.data.set(`room:${roomId}`, current);
+
+    const replies = await Promise.all([
+      h.request(ws, 'PLAY_CARD', { roomId, cardIndex: 0 }),
+      h.request(ws, 'PLAY_CARD', { roomId, cardIndex: 0 }),
+    ]);
+    assert.deepEqual(replies.map((r) => r.ok).sort(), [false, true]);
+    assert.ok(['不是你的回合', '當前無法出牌'].includes(replies.find((r) => !r.ok).error));
+    assert.equal(room().gameState.players[uid].hand.length, 1);
+  });
+
+  it('輪到的玩家同時送出兩次抽牌，只有一次成功、手牌 2 張（CONC-3）', async () => {
+    const uid = await startTwoPlayer();
+    const ws = uid === 'lobby-user-a' ? a : b;
+    const deckBefore = room().gameState.deck.length;
+    const replies = await Promise.all([
+      h.request(ws, 'DRAW_CARD', { roomId }),
+      h.request(ws, 'DRAW_CARD', { roomId }),
+    ]);
+    assert.deepEqual(replies.map((r) => r.ok).sort(), [false, true]);
+    assert.equal(replies.find((r) => !r.ok).error, '當前無法抽牌');
+    assert.equal(room().gameState.players[uid].hand.length, 2);
+    assert.equal(room().gameState.deck.length, deckBefore - 1);
+  });
+
+  it('房主開局的同時另一位玩家離開，房間成員與出牌順序一致（CONC-4）', async () => {
+    const c = await h.login('user-c', '阿華');
+    const three = (await h.request(c, 'CREATE_ROOM', { roomName: '三人房', maxPlayers: 3 })).data.roomId;
+    await h.request(a, 'LEAVE_ROOM', { roomId });
+    await h.request(a, 'JOIN_ROOM', { roomId: three });
+    await h.request(b, 'JOIN_ROOM', { roomId: three });
+    await h.request(a, 'TOGGLE_READY', { roomId: three });
+    await h.request(b, 'TOGGLE_READY', { roomId: three });
+
+    await Promise.all([
+      h.request(c, 'START_GAME', { roomId: three }),
+      h.request(b, 'LEAVE_ROOM', { roomId: three }),
+    ]);
+    const after = h.storage.data.get(`room:${three}`);
+    const members = Object.keys(after.players).sort();
+    assert.ok(!members.includes('lobby-user-b'));
+    if (after.status === 'playing') {
+      assert.deepEqual([...after.gameState.currentPlayerIds].sort(), members);
+      assert.deepEqual(Object.keys(after.gameState.players).sort(), members);
+    }
+  });
+});
+
 describe('loveServer 資源限制', () => {
   let h;
   beforeEach(() => { h = harness(); });

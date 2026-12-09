@@ -184,12 +184,12 @@ describe('Deck', () => {
   });
 
   describe('Setup For Player Count', () => {
-    test('should remove 3 cards for 2 players', () => {
+    test('should remove 4 cards for 2 players (1 face-down + 3 face-up)', () => {
       const removed = deck.setupForPlayerCount(2);
 
-      expect(removed).toHaveLength(3);
-      expect(deck.size).toBe(13); // 16 - 3
-      expect(deck.removedCards).toHaveLength(3);
+      expect(removed).toHaveLength(4);
+      expect(deck.size).toBe(12); // 16 - 4
+      expect(deck.removedCards).toHaveLength(4);
     });
 
     test('should remove 1 card for 3 players', () => {
@@ -222,7 +222,7 @@ describe('Deck', () => {
         deck.draw();
       }
 
-      // Only 2 cards left, but 2-player game needs to remove 3
+      // Only 2 cards left, but 2-player game needs to remove 4
       expect(() => deck.setupForPlayerCount(2)).toThrow('Not enough cards');
     });
 
@@ -251,7 +251,7 @@ describe('Deck', () => {
       deck.setupForPlayerCount(2);
       const removed = deck.getRemovedCards();
 
-      expect(removed).toHaveLength(3);
+      expect(removed).toHaveLength(4);
     });
 
     test('should return copy not reference', () => {
@@ -261,7 +261,7 @@ describe('Deck', () => {
       // Modifying returned array shouldn't affect deck
       removed.push(99);
 
-      expect(deck.getRemovedCards()).toHaveLength(3);
+      expect(deck.getRemovedCards()).toHaveLength(4);
     });
   });
 
@@ -350,8 +350,7 @@ describe('Deck', () => {
     test('toString should update after changes', () => {
       deck.setupForPlayerCount(2);
       const str = deck.toString();
-      expect(str).toContain('13'); // 16 - 3
-      expect(str).toContain('3'); // removed
+      expect(str).toBe('Deck(12 cards, 4 removed)');
     });
 
     test('toJSON should contain all state', () => {
@@ -381,11 +380,11 @@ describe('Deck', () => {
       expect(gameDeck.removedCards).toHaveLength(1);
     });
 
-    test('createForGame for 2 players should remove 3 cards', () => {
+    test('createForGame for 2 players should remove 4 cards', () => {
       const gameDeck = Deck.createForGame(2);
 
-      expect(gameDeck.size).toBe(13); // 16 - 3
-      expect(gameDeck.removedCards).toHaveLength(3);
+      expect(gameDeck.size).toBe(12); // 16 - 4
+      expect(gameDeck.removedCards).toHaveLength(4);
     });
 
     test('createForGame should create different orders', () => {

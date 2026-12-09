@@ -89,9 +89,8 @@ export class Deck {
 
   /**
    * Setup deck for game start
-   * Removes N cards face-down based on player count
-   * 2 players: remove 3 cards
-   * 3-4 players: remove 1 card
+   * 3-4 players: remove 1 card face-down
+   * 2 players: remove 1 face-down plus 3 face-up, 4 cards in total
    *
    * @param {number} playerCount - Number of players (2-4)
    * @throws {Error} If player count is invalid or deck too small
