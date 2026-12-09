@@ -357,7 +357,13 @@
 - [x] 桌機記牌表與遊戲紀錄移到右欄，1280×720、1440×900 第一屏可見
 - [x] 正式站驗收腳本 `tools/vdd/fixlist.mjs`（兩帳號截圖與量測，HOLD 模式驗重新部署後自動重連）
 
-## 📝 Notes
+## 🧪 收尾：同時送出、三四人整場與兩人局移除張數（2026-12-09）
+
+- [x] Worker 房間操作與逾時清理排進同一列依序執行；CONC-1～4 同時送出測試（`worker/test/loveServer.test.js`）
+- [x] e2e `tests/lobby/multiplayer.ui.js`：三人打到 5 枚、四人打到 4 枚，牧師看牌只給出牌者看、下次抽牌後消失（UI-8、UI-9、UI-12）
+- [x] 離線引擎兩人局改為移除 4 張（1 蓋 + 3 公開），與線上版、規則書一致（ENG-9）
+- [x] 大廳 e2e 共用的玩家操作抽到 `tests/lobby/players.js`
+
 
 ### Decision Log
 - 2025-11-16: Project initialized, PLANNING.md created

@@ -5,12 +5,12 @@
  * - LOBBY_MODE=real：game-lobby 本身的 Worker，以 `wrangler dev` 在本機執行，
  *   Durable Object 資料寫到 LOBBY_STATE（每次執行前清空）。LOBBY_DIR 是 game-lobby 的 checkout。
  *
- * 兩種模式的大廳都在 localhost:8797；情書 Worker（tests/lobby/gameServer.mjs）在 localhost:5298，LOBBY_ORIGIN 指向本機大廳。
+ * 兩種模式的大廳都在 localhost:8797（LOBBY_PORT 可改）；情書 Worker（tests/lobby/gameServer.mjs）在 localhost:5298，LOBBY_ORIGIN 指向本機大廳。
  */
 import { readdirSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
-export const LOBBY_PORT = 8797;
+export const LOBBY_PORT = Number(process.env.LOBBY_PORT) || 8797;
 export const LOBBY_ORIGIN = `http://localhost:${LOBBY_PORT}`;
 export const LOBBY_MODE = process.env.LOBBY_MODE === 'real' ? 'real' : 'fake';
 export const LOBBY_DIR = process.env.LOBBY_DIR || '';

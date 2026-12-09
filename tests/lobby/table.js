@@ -21,11 +21,11 @@ async function act(page) {
   const draw = handRegion(page).getByRole('button', { name: '抽牌', exact: true });
   if (await draw.isVisible()) {
     await draw.click();
-    return true;
+    return 'draw';
   }
   const cards = playable(page);
   const count = await cards.count();
-  if (count < 2) return false;
+  if (count < 2) return null;
   const labels = await cards.evaluateAll((els) => els.map((el) => el.getAttribute('aria-label')));
   const values = labels.map((label) => Number(label.split(' ')[0]));
   await cards.nth(chooseCard(values)).click();
@@ -37,12 +37,13 @@ async function act(page) {
   if (await guesses.count()) await guesses.first().click();
   await submit.click();
   await expect(submit).toBeHidden({ timeout: 15000 });
-  return true;
+  return 'play';
 }
 
 /**
  * @param {import('@playwright/test').Page[]} pages - 每位玩家的頁面
- * @param {(actions: number) => Promise<void>} [onAction] - 每個動作被伺服器接受後呼叫
+ * @param {(actions: number, last: { page: import('@playwright/test').Page, kind: 'draw' | 'play' }) => Promise<void>} [onAction]
+ *   每個動作被伺服器接受後呼叫
  * @returns {Promise<number>} 用畫面完成的動作數
  */
 export async function playToEnd(pages, onAction = async () => {}) {
@@ -53,8 +54,9 @@ export async function playToEnd(pages, onAction = async () => {}) {
     let actor = null;
     for (const page of pages) {
       const before = await pageText(page);
-      if (await act(page)) {
-        actor = { page, before };
+      const kind = await act(page);
+      if (kind) {
+        actor = { page, before, kind };
         break;
       }
     }
@@ -63,7 +65,7 @@ export async function playToEnd(pages, onAction = async () => {}) {
       idleSince = Date.now();
       // Reason: 等出手的那一頁自己更新；只等任一頁變動時，出手頁可能還顯示舊的「抽牌」鈕而再點一次
       await expect.poll(() => pageText(actor.page), { timeout: 15000 }).not.toBe(actor.before);
-      await onAction(actions);
+      await onAction(actions, { page: actor.page, kind: actor.kind });
     } else {
       expect(Date.now() - idleSince, '沒有任何頁面可以操作').toBeLessThan(20000);
       await pages[0].waitForTimeout(250);

@@ -129,7 +129,7 @@
 | 登出 | LOBBY-9 | `tests/lobby/roundtrip.ui.js` | 大廳帳號登入、兩人整場（桌機 1440＋手機 390）、伺服器權限、錯票與登出 | 通過（測試大廳） |
 | 登出 | LOBBY-9 | `src/services/gameClient.test.js` | 主動關閉後不重連並清空狀態 | 通過 |
 
-- 「通過」為本次 `npx vitest run` 的結果（28 個測試檔、495 個測試全數通過）；roundtrip 為本機對測試大廳跑的結果（1 passed，1.2 分鐘）。
+- 「通過」為本次 `npx vitest run` 的結果（31 個測試檔、520 個測試全數通過）；roundtrip 為本機對測試大廳跑的結果（1 passed，1.2 分鐘）。
 - LOBBY-6（票證 email 寫入帳號）已撤銷：伺服器不處理票證的 email，玩家只有 uid 與暱稱。
 - `tests/lobby/roundtrip.ui.js` 預設用 `tests/lobby/fakeLobby.mjs` 這個測試大廳：照 game-lobby 的 API 合約簽 ES256 票證（含 `jti`），登入頁與 SDK 讀 `LOBBY_PUBLIC`（預設 `C:/Users/user/workspace/game-lobby/public`）。情書 Worker 由 `tests/lobby/gameServer.mjs` 以 `wrangler dev` 起在 localhost:5298。小花用 390×844 手機 context，檢查無水平捲動。
 - 執行：`npm run test:lobby`。

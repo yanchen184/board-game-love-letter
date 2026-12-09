@@ -20,7 +20,7 @@ describe('Game Flow Integration Tests', () => {
       expect(game.roundNumber).toBe(1);
       expect(player1.hand).toHaveLength(1);
       expect(player2.hand).toHaveLength(1);
-      expect(game.deck.size).toBe(11); // 16 - 3 removed - 2 dealt
+      expect(game.deck.size).toBe(10); // 16 - 4 removed - 2 dealt
 
       // Simulate turns until round ends
       // Since we can't control deck randomness, just verify game mechanics work

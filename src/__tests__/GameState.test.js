@@ -142,13 +142,13 @@ describe('GameState', () => {
       expect(game.deck.size).toBeLessThan(16); // Some cards dealt and removed
     });
 
-    test('CRITICAL: should remove 3 cards for 2 players', () => {
+    test('CRITICAL: should remove 4 cards for 2 players (1 face-down + 3 face-up)', () => {
       const game = new GameState([player1, player2]);
       game.startNewRound();
 
-      expect(game.removedCards).toHaveLength(3);
-      // 16 cards - 3 removed - 2 dealt = 11 remaining
-      expect(game.deck.size).toBe(11);
+      expect(game.removedCards).toHaveLength(4);
+      // 16 cards - 4 removed - 2 dealt = 10 remaining
+      expect(game.deck.size).toBe(10);
     });
 
     test('CRITICAL: should remove 1 card for 3 players', () => {

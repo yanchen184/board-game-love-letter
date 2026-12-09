@@ -2,28 +2,23 @@
  * 大廳帳號端對端實測：大廳（測試大廳或 game-lobby 本身的 Worker，見 lobbyTarget.js）＋情書 Worker（wrangler dev）＋真實畫面。
  * 截圖與 roundtrip.json 寫到 SCREENSHOT_DIR。
  */
-import { randomUUID } from 'node:crypto';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { expect, test } from '@playwright/test';
 import { FAKE_LOBBY_DB, GAME_ORIGIN, LOBBY_MODE, LOBBY_ORIGIN, SCREENSHOT_DIR, findLobbySqliteFiles } from './lobbyTarget.js';
 import { playToEnd } from './table.js';
 import { dbShot, readGameStorage, section } from './evidence.js';
+import {
+  MOBILE, RUN, account, createRoom, expectInLobby, joinAndReady, loginOnLobby, newPlayer, registerOnLobby,
+} from './players.js';
 
 const LOBBY = LOBBY_ORIGIN;
 const GAME = GAME_ORIGIN;
 const WS_URL = `${GAME.replace(/^http/, 'ws')}/ws`;
 const TICKET_URL = `${LOBBY}/api/ticket?aud=love-letter`;
 const OUT = SCREENSHOT_DIR;
-const RUN = Date.now().toString(36);
-const PASSWORD = process.env.LOBBY_TEST_PASSWORD ?? `Test-${randomUUID()}`;
-/** 只放行本機：情書 Worker（localhost:5298）與大廳（localhost:8797） */
-const LOCAL = /^(https?|wss?):\/\/(127\.0\.0\.1|localhost)[:/]/;
-// game-lobby Worker 會把 /login.html 307 轉到 /login；測試大廳直接回 /login.html
-const LOBBY_LOGIN_PAGE = new RegExp(`^${LOBBY}/login(\\.html)?(\\?|$)`);
 const LOBBY_LABEL = LOBBY_MODE === 'real' ? 'game-lobby Worker（wrangler dev）' : '測試大廳';
 
-const account = (name, tag) => ({ name, email: `${tag}-${RUN}@example.test` });
 const evidence = {
   run: RUN,
   lobby: { mode: LOBBY_MODE, origin: LOBBY, source: process.env.LOBBY_SOURCE ?? null },
@@ -37,9 +32,6 @@ async function shot(page, name) {
   await page.waitForTimeout(400);
   await page.screenshot({ path: `${OUT}/${name}.png` });
 }
-
-/** iPhone 14 尺寸（390×844）的手機 context */
-const MOBILE = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true };
 
 /** 畫面上可點的元素中，寬或高小於 44px 的（Apple HIG 最小點擊區） */
 async function smallTargets(page) {
@@ -101,46 +93,6 @@ async function tableMetrics(page) {
   });
 }
 
-/** 每位玩家一個獨立 browser context，大廳 cookie 互不影響 */
-async function newPlayer(browser, errors, options = {}) {
-  const context = await browser.newContext(options);
-  await context.route((url) => !LOCAL.test(url.href), (route) => route.abort());
-  await context.routeWebSocket((url) => !LOCAL.test(url.href), (ws) => ws.close());
-  const page = await context.newPage();
-  page.on('pageerror', (error) => errors.push(error.message));
-  return page;
-}
-
-/** 大廳登入頁註冊；測試大廳和正式大廳一樣只導回同源或 *.yanchen.app，所以本機會停在大廳首頁 */
-async function registerOnLobby(page, user, shotName) {
-  await expect(page).toHaveURL(LOBBY_LOGIN_PAGE);
-  await page.locator('#tab-register').click();
-  const form = page.locator('#form-register');
-  await form.locator('input[name=name]').fill(user.name);
-  await form.locator('input[name=email]').fill(user.email);
-  await form.locator('input[name=password]').fill(PASSWORD);
-  if (shotName) await shot(page, shotName);
-  await form.locator('button[type=submit]').click();
-  await page.waitForURL((url) => !url.pathname.startsWith('/login'));
-}
-
-async function loginOnLobby(page, user) {
-  await expect(page).toHaveURL(LOBBY_LOGIN_PAGE);
-  const form = page.locator('#form-login');
-  await form.locator('input[name=email]').fill(user.email);
-  await form.locator('input[name=password]').fill(PASSWORD);
-  await form.locator('button[type=submit]').click();
-  await page.waitForURL((url) => !url.pathname.startsWith('/login'));
-}
-
-/** 已登入大廳時，遊戲頁會自動以大廳帳號進入；登出後則顯示「以大廳帳號進入」 */
-async function expectInLobby(page, user) {
-  await expect(page.getByTestId('header-player-name')).toHaveText(user.name, { timeout: 30000 });
-  await expect(page.getByTestId('account-badge')).toHaveText('大廳帳號');
-  await expect(page.locator('.lobby-header')).toBeInViewport({ ratio: 1, timeout: 15000 });
-  await expect(page.locator('.lobby-header')).toHaveCSS('opacity', '1', { timeout: 15000 });
-}
-
 /** 從遊戲頁面用瀏覽器的大廳 cookie 讀大廳 API（跟遊戲 SDK 一樣走 CORS + credentials） */
 const lobbyGet = (page, url) => page.evaluate(async (u) => {
   const response = await fetch(u, { credentials: 'include' });
@@ -173,20 +125,6 @@ async function rawSession(ticket) {
   });
   const auth = await request('AUTH', { ticket });
   return { auth, request, close: () => ws.close() };
-}
-
-async function createRoom(page, name, maxPlayers) {
-  await page.getByRole('button', { name: /創建房間/ }).first().click();
-  await page.getByPlaceholder('輸入房間名稱').fill(name);
-  await page.getByRole('button', { name: `${maxPlayers} 人`, exact: true }).click();
-  await page.locator('form button[type=submit]').click();
-  await expect(page.getByRole('heading', { name })).toBeVisible();
-}
-
-async function joinAndReady(page) {
-  await page.getByRole('button', { name: '加入遊戲' }).first().click();
-  await page.getByRole('button', { name: '準備', exact: true }).click();
-  await expect(page.getByRole('button', { name: '取消準備' })).toBeVisible();
 }
 
 /** 用 page.route 把大廳回給遊戲的票證換掉，模擬錯誤或偽造的票證 */
@@ -229,7 +167,7 @@ test('大廳帳號登入、兩人整場（桌機 1440＋手機 390）、伺服�
   await expect(a.getByTestId('guest-login-button')).toHaveCount(0);
   await shot(a, '01-login-signed-out');
   await a.getByTestId('lobby-login-button').click();
-  await registerOnLobby(a, ming, '02-lobby-register');
+  await registerOnLobby(a, ming, () => shot(a, '02-lobby-register'));
   await a.goto('/');
   await expectInLobby(a, ming);
   await shot(a, '04-lobby-signed-in');
@@ -237,7 +175,7 @@ test('大廳帳號登入、兩人整場（桌機 1440＋手機 390）、伺服�
   // 2. 小花用手機（390px）
   const b = await newPlayer(browser, errors, MOBILE);
   await b.goto(`${LOBBY}/login.html`);
-  await registerOnLobby(b, hua, 'm02-lobby-register-mobile');
+  await registerOnLobby(b, hua, () => shot(b, 'm02-lobby-register-mobile'));
   await b.goto(`${GAME}/`);
   await expectInLobby(b, hua);
   await shot(b, 'm04-lobby-signed-in-mobile');

@@ -105,7 +105,7 @@
 - **Princess Rule**: Player is eliminated immediately when Princess is discarded (even if forced by Prince)
 - **Guard Restriction**: Cannot guess "Guard" (value 1) when playing a Guard card
 - **Handmaid Duration**: Protection lasts only until player's next turn starts (not entire round)
-- **Deck Empty**: Remove 1 card face-down at start (except in 2-player where 3 cards removed)
+- **Deck Setup**: Remove 1 card face-down at start; in 2-player also remove 3 cards face-up (4 removed in total, AEG 2012 rulebook)
 - **Baron Tie**: If both players have same value card, neither is eliminated
 - **Protected Targeting**: If all other players are protected, current player can skip their turn or must target themselves if card requires target
 

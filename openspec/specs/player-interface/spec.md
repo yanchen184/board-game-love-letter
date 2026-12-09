@@ -220,8 +220,8 @@
 | 對手存活狀態 | UI-5 | `src/__tests__/PlayerArea.test.jsx` | 離線時顯示離線，淘汰時顯示已淘汰 | 通過 |
 | 衛兵出牌畫面 | UI-6 | `src/__tests__/components.test.jsx` | 衛兵要選目標與 2~8 的猜測才能打出 | 通過（只測元件，未測淘汰後的計分畫面） |
 | 完整對局 | UI-7 | `tests/lobby/roundtrip.ui.js` | 同上（步驟 5） | 通過 |
-| 三到四人對局 | UI-8 | — | — | 未覆蓋（舊 emulator 測試已隨 Firebase 移除） |
-| 三到四人對局 | UI-9 | — | — | 未覆蓋（舊 emulator 測試已隨 Firebase 移除） |
+| 三到四人對局 | UI-8 | `tests/lobby/multiplayer.ui.js` | 三人各自登入大廳、只用畫面打到勝者 5 枚，三人都看到遊戲結束，沒有頁面錯誤 | 通過（測試大廳） |
+| 三到四人對局 | UI-9 | `tests/lobby/multiplayer.ui.js` | 四人打到勝者 4 枚，其餘同上 | 通過（測試大廳） |
 | 手機尺寸 | UI-10 | `tests/lobby/roundtrip.ui.js` | 同上（小花用 390 寬手機打完整場，檢查 scrollWidth） | 通過 |
 | 斷線重連 | UI-11 | `src/__tests__/ConnectionBanner.test.jsx`、`src/__tests__/useRestoreSession.test.jsx`、`src/__tests__/PlayerArea.test.jsx` | 斷線重連與離線時提示；已登入大廳時還原登入並帶回所在房間；離線時顯示離線 | 部分（E2E 未覆蓋重新整理與斷網） |
 | 斷線重連 | UI-11 | `src/services/gameClient.test.js` | 斷線後用新票證重連並恢復觀看的房間；票證被拒（4401）時不重連；PING 後 10 秒沒有任何訊息就當作斷線並排重連；取票證卡住超過 10 秒時放棄這次連線，之後照退避重連；連線一直沒打開超過 10 秒時關掉它再重連；重連中送出的請求等連回來才送出；網路恢復時不等退避計時，立刻重連；連線失敗只排一次重連，退避次數不會重複累加 | 通過 |
@@ -231,7 +231,7 @@
 | 等待室房號 | UI-21 | `tools/vdd/fixlist.mjs` | 正式站房主（1280）與加入者（390）讀 `room-code` | 通過（手動執行，不在 CI） |
 | 大廳標題列 | UI-22 | `src/__tests__/lobbyLayout.test.jsx` | 登出按鈕至少 44px、名字過長時截斷不換行；篩選與創建按鈕至少 44px，點篩選切換 aria-pressed 與列表 | 通過 |
 | 大廳標題列 | UI-22 | `tools/vdd/fixlist.mjs` | 正式站 390 寬量測標題行數、標題列高度、登出按鈕尺寸與水平捲動 | 通過（手動執行，不在 CI） |
-| 牧師看牌畫面 | UI-12 | — | — | 未覆蓋（舊 emulator 測試已隨 Firebase 移除） |
+| 牧師看牌畫面 | UI-12 | `tests/lobby/multiplayer.ui.js` | 三、四人整場中每次牧師看牌：只有出牌者看到「你看到 X 的手牌」，其他人只在遊戲紀錄看到「A 查看了 B 的手牌」；出牌者下次抽牌後看牌消失 | 通過（測試大廳） |
 | 大廳進場動畫 | UI-13 | `tests/lobby/roundtrip.ui.js` | 同上（步驟 8，返回大廳後點登出） | 通過 |
 | 上一輪結算橫幅 | UI-14 | `src/__tests__/tableUi.test.jsx` | 顯示勝者、比牌揭示與蓋掉的牌，且不是對話框 | 通過 |
 | 上一輪結算橫幅 | UI-14 | `src/__tests__/tableUi.test.jsx` | 只剩一人獲勝時沒有比牌揭示 | 通過 |
@@ -254,5 +254,6 @@
 | 手牌進場動畫 | UI-19 | `src/__tests__/cardMotion.test.js` | 減少動態時不旋轉，只淡入 | 通過 |
 
 - `tests/lobby/roundtrip.ui.js` 以本機 `wrangler dev` 跑大廳與情書 Worker：阿明用 1440×900、小花用 390×844，只用畫面操作打完整場。
+- `tests/lobby/multiplayer.ui.js` 用同一套本機大廳與 Worker，三人、四人都用 1440×900，和 roundtrip.ui.js 一起跑的本機結果 3 passed（2.6 分鐘）。
 - 手機只測 Chromium 模擬的 390×844，沒有實機。
 - `tools/vdd/fixlist.mjs` 對正式站執行，需要兩個大廳帳號（`ACCOUNTS` 指向的 JSON）；DROP 模式用 Playwright `routeWebSocket` 從頁面端送出 close 1012，模擬伺服器端斷線，沒有實際重啟 Durable Object。

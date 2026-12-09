@@ -78,14 +78,14 @@
 - **WHEN** 第二位玩家獲勝後開始新一輪
 - **THEN** 由第二位玩家開始
 
-### Requirement: 缺口：兩人局少移除一張
+### Requirement: 兩人局開局移除 4 張
 
-兩人局目前 SHALL 移除 3 張牌；AEG 2012 版移除 1 張蓋牌加 3 張明牌，共 4 張，線上對戰也是 4 張。專案 `CLAUDE.md` 寫 3 張，與規則書不同，所以引擎維持原樣待決。
+兩人局 SHALL 移除 4 張牌：1 張蓋牌加 3 張公開（AEG 2012 規則書），與線上對戰相同；三、四人局只移除 1 張蓋牌。
 
 #### Scenario: 兩人開局（ENG-9）
 
 - **WHEN** 兩人開始新一輪
-- **THEN** 移除 3 張，牌堆剩 11 張
+- **THEN** 移除 4 張，牌堆剩 10 張
 
 ### Requirement: 還原存檔保留牌堆
 
@@ -108,9 +108,9 @@
 | 不合法出牌不改變狀態 | ENG-5 | `src/__tests__/engineRegression.test.js` | ENG-5 不合法出牌不改變手牌與牌堆，可重試 | 通過 |
 | 沒有可指定的目標 | ENG-6 | `src/__tests__/engineRegression.test.js` | ENG-6 對手全受保護時打出 %i：棄牌、不發動、不需目標與猜測 | 通過 |
 | 上一輪勝者先手 | ENG-7 | `src/__tests__/engineRegression.test.js` | ENG-7 新一輪由上一輪勝者開始 | 通過 |
-| 缺口：兩人局少移除一張 | ENG-9 | `src/__tests__/engineRegression.test.js` | ENG-9 規則不明（未改）：兩人局只移除 3 張，與線上版 1 暗 + 3 明不同 | 通過 |
+| 兩人局開局移除 4 張 | ENG-9 | `src/__tests__/engineRegression.test.js` | 兩人局移除 4 張（1 張蓋牌 + 3 張公開），與線上版相同 | 通過 |
 | 還原存檔保留牌堆 | ENG-10 | `src/__tests__/engineRegression.test.js` | ENG-10 還原存檔後牌堆內容與順序和存檔時相同 | 通過 |
 
 - ENG-4～7、ENG-10 的依據：`PLANNING.md`「Handmaid: Protection until next turn」、`INITIAL.md` 侍女說明、AEG 2012 版規則書；線上對戰已有相同行為（PLAY-11、PLAY-15、PLAY-17）。
-- 「通過」為本次 `npx vitest run` 的結果（28 個測試檔、495 個測試全數通過）。
+- 「通過」為本次 `npx vitest run` 的結果（31 個測試檔、520 個測試全數通過）。
 - `src/__tests__/GameState.test.js`、`gameFlow.test.js` 另有對應單元測試。

@@ -122,7 +122,7 @@
 | 影片分段下載 | MED-1 | `worker/test/rangeResponse.test.js` | 起點超出檔案回 416 | 通過 |
 | 影片分段下載 | MED-1 | `worker/test/rangeResponse.test.js` | 看不懂的 Range（多段）忽略，回完整 200 | 通過 |
 
-- 「通過」為本次 `npx vitest run` 的結果（28 個測試檔、495 個測試全數通過）；roundtrip 為本機對測試大廳跑的結果（1 passed，1.2 分鐘），並截圖 DO storage（`room:<id>` 狀態 `finished`、`jti:` 至少 6 筆、玩家 ID 為 `lobby-<大廳帳號>`）。
+- 「通過」為本次 `npx vitest run` 的結果（31 個測試檔、520 個測試全數通過）；roundtrip 為本機對測試大廳跑的結果（1 passed，1.2 分鐘），並截圖 DO storage（`room:<id>` 狀態 `finished`、`jti:` 至少 6 筆、玩家 ID 為 `lobby-<大廳帳號>`）。
 - MED-1 另在正式環境以 curl 驗證：`love.yanchen.app/media/promo.mp4` 帶 `Range: bytes=0-1023` 回 206、`Content-Range: bytes 0-1023/12734829`。
 - `worker/test/loveServer.test.js` 以記憶體假 storage 與假 WebSocket 測 `LoveServer`，不經過 Cloudflare runtime；經過 `wrangler dev` 的只有 roundtrip 與 MED-1 的 Range 實測（206）。
 - 沒有頻率限制：同一連線送出的請求數量不受限。
